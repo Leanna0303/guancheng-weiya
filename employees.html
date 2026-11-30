@@ -308,7 +308,7 @@ function preview(title,text,hint){const o=dlg(`<h4>${esc(title)}</h4><div style=
   <div class="acts"><button id="pvC">關閉</button><button class="primary" id="pvOk">複製</button></div>`);
   o.querySelector('.dlg').style.maxWidth='560px';o.querySelector('#pvC').onclick=()=>o.remove();o.querySelector('#pvOk').onclick=async()=>{await cp(o.querySelector('#pvT').value);o.remove();};}
 $('bCopy').onclick=()=>cp(URL_STAFF);
-$('bMsg').onclick=()=>preview('LINE 公告文字',`【冠成公告】37 週年慶尾牙感恩餐會 🎉\n日期：116 年 1 月 14 日（四）\n地點：大中華美食餐廳（和美鎮彰美路四段 306 號）\n時間：下午 5:50 入席，全體員工最晚 5:10 到場（大合照、布置會場）\n\n請大家用手機填報名（出席、攜伴、素食）：\n${URL_STAFF}\n📅 報名截止：115 年 12 月 31 日（四）\n\n※ 當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！\n※ 可攜帶一位伴侶，吃素的請勾選。`);
+$('bMsg').onclick=()=>preview('LINE 公告文字',`【冠成公告】37 週年慶尾牙感恩餐會 🎉\n日期：116 年 1 月 14 日（四）\n地點：大中華美食餐廳 成都廳（和美鎮彰美路四段 306 號）\n時間：下午 5:50 入席，全體員工最晚 5:10 到場（大合照、布置會場）\n\n請大家用手機填報名（出席、攜伴、素食）：\n${URL_STAFF}\n📅 報名截止：115 年 12 月 31 日（四）\n\n※ 當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！\n※ 可攜帶一位伴侶，吃素的請勾選。`);
 $('bRest').onclick=()=>{if(!E)return;const {res}=stateOf();const L=E.list.filter(e=>e.active!==false&&!res.has(e.id));if(!L.length){toast('大家都回覆了 👍');return;}
   preview('未回覆名單',`尾牙報名還沒填的同仁（${L.length} 位），報名 115 年 12 月 31 日（四） 截止，麻煩撥空填一下喔🙏\n${DEPTS.map(d=>{const n=L.filter(e=>e.dept===d).map(e=>e.name);return n.length?`${d}：${n.join('、')}`:'';}).filter(Boolean).join('\n')}\n報名連結：${URL_STAFF}`,'貼到公司 LINE 群組提醒；可以先修改內容。');};
 
@@ -338,7 +338,7 @@ $('bNotice').onclick=()=>{if(!E)return;const act=E.list.filter(e=>e.active!==fal
   <div class="to"><span>□門市</span><span>□外勤師父</span><span>□業務部</span><span>□會計</span></div>
   <div class="ev">116/01/14（四）115年度「37週年慶」尾牙感恩餐會</div>
   <div class="body"><div>本公司為感謝全體員工一年來的辛勤與付出，特於116年1月14日舉行37週年慶尾牙感恩餐會。<br>
-   席設：大中華美食餐廳（備有大型停車場）<br>地址：彰化縣和美鎮彰美路四段306號　電話：04-7576565<br>日期：一一六年元月十四日（星期四）　時間：下午5:50<br>
+   席設：大中華美食餐廳　成都廳（備有大型停車場）<br>地址：彰化縣和美鎮彰美路四段306號　電話：04-7576565<br>日期：一一六年元月十四日（星期四）　時間：下午5:50<br>
    <span class="must">請全體員工最晚下午5:10準時到會場（要大合照）</span>，全體員工要提早布置會場喔！感謝大家配合～
    <div class="warn">☆當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！</div><div>PS：素食者請備註、可攜帶一位伴侶</div><div class="must">報名截止：115年12月31日（四）</div></div>
    <div class="q">${qrSvg(URL_STAFF,6)}手機掃描報名<br>（出席・攜伴・素食）</div></div>

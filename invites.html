@@ -337,7 +337,7 @@ tr.ordr td{background:color-mix(in srgb,var(--gold-pale) 25%,var(--sheet))}
   <div>
     <div class="eyebrow"><a href="admin.html" style="display:inline-flex;align-items:center;gap:6px;color:var(--lacquer-deep);background:var(--on-lacquer);text-decoration:none;font-style:normal;font-family:var(--body);font-size:18px;font-weight:700;letter-spacing:.04em;margin-right:14px;padding:6px 16px;border-radius:999px;vertical-align:middle">← 工作台</a>The 37th Anniversary · Guest Register</div>
     <h1>尾牙邀請名冊</h1>
-    <div class="sub">冠成家電 37 周年慶暨歲末年終寒冬送暖晚會・大中華國際美食館</div>
+    <div class="sub">冠成家電 37 周年慶暨歲末年終寒冬送暖晚會・大中華國際美食館 成都廳</div>
   </div>
   <div class="head" id="head"></div>
   <div class="prog" id="prog"></div>
@@ -381,7 +381,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const S_=v=>String(v??'').trim();
 const GROUPS=['廠商','外包師傅','協力廠商/同行','政商','教育界','廠牌高層','社團親友','柏緯朋友','員工','公益','其他貴賓','網站新報名'];
-const DEF_CFG={date:'116 年 1 月（日期確認中）',time:'下午 5:50 入席，6:00 準時開始',venue:'大中華國際美食館（彰化縣和美鎮彰美路四段 306 號）',site:'https://leanna0303.github.io/guancheng-weiya/invite2.html?v=3',deadline:'',sender:'冠成家電'};
+const DEF_CFG={date:'116 年 1 月（日期確認中）',time:'下午 5:50 入席，6:00 準時開始',venue:'大中華國際美食館 成都廳（彰化縣和美鎮彰美路四段 306 號）',site:'https://leanna0303.github.io/guancheng-weiya/invite2.html?v=3',deadline:'',sender:'冠成家電'};
 let db=null,sample=null,dl=null,canWrite=true,live=false;
 let INV=new Map(),CFG={...DEF_CFG};
 let filt='all',fgSel='',bossOpen=false,bossAll=false;
@@ -939,7 +939,7 @@ render();
   if(!db){$('noDb').hidden=false;live=true;render();return;}
   db.collection('invites').onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const old=INV.get(d.id);m.set(d.id,{...d.data(),...(d.data().group==='協力廠商'?{group:'協力廠商/同行'}:{}),id:d.id,...(old&&old._justDecided?{_justDecided:true}:{})});});INV=m;live=true;render();checkWeb();},
     e=>{toast('資料連線中斷，請重新整理頁面');});
-  db.doc('config/event').onSnapshot(s=>{CFG={...DEF_CFG,...(s.exists?s.data():{})};if(!CFG.site||/guancheng-weiya\/?(index\.html)?$/.test(CFG.site))CFG.site=DEF_CFG.site;},()=>{});
+  db.doc('config/event').onSnapshot(s=>{CFG={...DEF_CFG,...(s.exists?s.data():{})};if(!CFG.site||/guancheng-weiya\/?(index\.html)?$/.test(CFG.site))CFG.site=DEF_CFG.site;if(CFG.venue&&/大中華/.test(CFG.venue)&&!/成都廳/.test(CFG.venue))CFG.venue=CFG.venue.replace(/(大中華[^（(\s]*)/,'$1 成都廳');},()=>{});
 })();
 })();
 </script>
