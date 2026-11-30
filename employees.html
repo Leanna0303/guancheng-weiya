@@ -192,7 +192,7 @@ details.gone summary{cursor:pointer;color:var(--ink-2)}
 
 <header class="top"><div class="in">
   <div><a class="back" href="admin.html">← 回工作台</a><h1>員工出席</h1></div>
-  <div class="acts"><button id="bNotice" class="gold">🖨 列印員工公告</button><button id="bRest">複製未回覆名單</button><button id="bAdd">＋ 新增員工</button></div>
+  <div class="acts"><button id="bNotice" class="gold">🖨 列印員工公告</button><button id="bRest">未回覆名單（先看再複製）</button><button id="bAdd">＋ 新增員工</button></div>
 </div></header>
 
 <main>
@@ -202,7 +202,7 @@ details.gone summary{cursor:pointer;color:var(--ink-2)}
     <div class="q" id="qr" aria-label="員工報名 QR code"></div>
     <div class="t"><b>員工報名連結</b>　貼到公司 LINE 群組，或掃描公告上的 QR code，同仁用手機填出席、攜伴、素食。
       <div style="margin-top:4px"><code id="url"></code></div>
-      <div class="b"><button id="bCopy">複製連結</button><button id="bMsg">複製 LINE 公告文字</button><a class="btn" id="bOpen" target="_blank" rel="noopener">打開報名頁</a></div></div>
+      <div class="b"><button id="bCopy">複製連結</button><button id="bMsg">💬 LINE 公告文字（先看再複製）</button><a class="btn" id="bOpen" target="_blank" rel="noopener">打開報名頁</a></div></div>
   </div>
 
   <div id="unk"></div>
@@ -302,11 +302,15 @@ function syncRoster(res,act){if(!ready.i||!DB)return;const inv=[...INV.values()]
 // ---------- share / copy ----------
 const qrSvg=(text,cell)=>{try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:cell||4,margin:0,scalable:true});}catch(_){return'';}};
 $('url').textContent=URL_STAFF;$('bOpen').href=URL_STAFF;$('qr').innerHTML=qrSvg(URL_STAFF);
-const cp=async t=>{try{await navigator.clipboard.writeText(t);toast('已複製');}catch(_){toast('請手動選取複製');}};
+const cp=async t=>{try{await navigator.clipboard.writeText(t);toast('已複製，貼到 LINE 就可以了');}catch(_){toast('請手動選取複製');}};
+function preview(title,text,hint){const o=dlg(`<h4>${esc(title)}</h4><div style="color:var(--muted);font-size:14px">${esc(hint||'可以直接修改，確認沒問題再按「複製」。')}</div>
+  <textarea id="pvT" style="font:inherit;font-size:15.5px;line-height:1.6;min-height:300px;width:100%;padding:12px;border:1px solid var(--hair);border-radius:12px;background:var(--paper);color:var(--ink)">${esc(text)}</textarea>
+  <div class="acts"><button id="pvC">關閉</button><button class="primary" id="pvOk">複製</button></div>`);
+  o.querySelector('.dlg').style.maxWidth='560px';o.querySelector('#pvC').onclick=()=>o.remove();o.querySelector('#pvOk').onclick=async()=>{await cp(o.querySelector('#pvT').value);o.remove();};}
 $('bCopy').onclick=()=>cp(URL_STAFF);
-$('bMsg').onclick=()=>cp(`【冠成公告】37 週年慶尾牙感恩餐會 🎉\n日期：116 年 1 月 14 日（四）\n地點：大中華美食餐廳（和美鎮彰美路四段 306 號）\n時間：下午 5:50 入席，全體員工最晚 5:10 到場（大合照、布置會場）\n\n請大家用手機填報名（出席、攜伴、素食）：\n${URL_STAFF}\n\n※ 當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！\n※ 可攜帶一位伴侶，吃素的請勾選。`);
+$('bMsg').onclick=()=>preview('LINE 公告文字',`【冠成公告】37 週年慶尾牙感恩餐會 🎉\n日期：116 年 1 月 14 日（四）\n地點：大中華美食餐廳（和美鎮彰美路四段 306 號）\n時間：下午 5:50 入席，全體員工最晚 5:10 到場（大合照、布置會場）\n\n請大家用手機填報名（出席、攜伴、素食）：\n${URL_STAFF}\n📅 報名截止：115 年 12 月 31 日（四）\n\n※ 當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！\n※ 可攜帶一位伴侶，吃素的請勾選。`);
 $('bRest').onclick=()=>{if(!E)return;const {res}=stateOf();const L=E.list.filter(e=>e.active!==false&&!res.has(e.id));if(!L.length){toast('大家都回覆了 👍');return;}
-  cp(`尾牙報名還沒填的同仁（${L.length} 位），麻煩撥空填一下喔🙏\n${DEPTS.map(d=>{const n=L.filter(e=>e.dept===d).map(e=>e.name);return n.length?`${d}：${n.join('、')}`:'';}).filter(Boolean).join('\n')}\n報名連結：${URL_STAFF}`);};
+  preview('未回覆名單',`尾牙報名還沒填的同仁（${L.length} 位），報名 115 年 12 月 31 日（四） 截止，麻煩撥空填一下喔🙏\n${DEPTS.map(d=>{const n=L.filter(e=>e.dept===d).map(e=>e.name);return n.length?`${d}：${n.join('、')}`:'';}).filter(Boolean).join('\n')}\n報名連結：${URL_STAFF}`,'貼到公司 LINE 群組提醒；可以先修改內容。');};
 
 // ---------- printable notice (same layout as the old Excel 公告, plus a QR code) ----------
 $('bNotice').onclick=()=>{if(!E)return;const act=E.list.filter(e=>e.active!==false);const d=new Date();const roc=`${d.getFullYear()-1911}年${d.getMonth()+1}月${d.getDate()}日`;
@@ -336,7 +340,7 @@ $('bNotice').onclick=()=>{if(!E)return;const act=E.list.filter(e=>e.active!==fal
   <div class="body"><div>本公司為感謝全體員工一年來的辛勤與付出，特於116年1月14日舉行37週年慶尾牙感恩餐會。<br>
    席設：大中華美食餐廳（備有大型停車場）<br>地址：彰化縣和美鎮彰美路四段306號　電話：04-7576565<br>日期：一一六年元月十四日（星期四）　時間：下午5:50<br>
    <span class="must">請全體員工最晚下午5:10準時到會場（要大合照）</span>，全體員工要提早布置會場喔！感謝大家配合～
-   <div class="warn">☆當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！</div><div>PS：素食者請備註、可攜帶一位伴侶</div></div>
+   <div class="warn">☆當天沒有參加尾牙的同仁，等同放棄抽獎機會喔！</div><div>PS：素食者請備註、可攜帶一位伴侶</div><div class="must">報名截止：115年12月31日（四）</div></div>
    <div class="q">${qrSvg(URL_STAFF,6)}手機掃描報名<br>（出席・攜伴・素食）</div></div>
   <table><tr><td class="sg" colspan="5">簽名處（沒辦法用手機的同仁，請在名字後簽名並註明攜伴、素食）</td></tr>${rows}</table>
   <div class="foot"><span>董事長：</span><span>總經理：</span></div></main></body></html>`);w.document.close();};
