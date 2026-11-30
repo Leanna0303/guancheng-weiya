@@ -891,8 +891,14 @@ async function bulkSet(kind){const L=[...SEL].map(id=>INV.get(id)).filter(Boolea
   SEL.clear();render();selBar();
   try{await Promise.all(xs.map(x=>db.collection('invites').doc(x.id).set(x)));toast({sent:`${xs.length} 筆標記已發送，移到「等回覆」`,unsent:`${xs.length} 筆改回待發送`,remind:`${xs.length} 筆記錄今天已催`,yes:`${xs.length} 筆設為邀請`,no:`${xs.length} 筆設為不邀`}[kind]);}
   catch(_){toast('有部分沒存到，請檢查網路後再試');}}
-document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('.selx'))return;if(t.checked)SEL.add(t.dataset.sel);else SEL.delete(t.dataset.sel);
-  const row=t.closest('tr,.row');if(row)row.classList.toggle('selr',t.checked);selBar();});
+// shift＋click 連續勾選：從上一個勾的到這一個，中間全部設成一樣
+let lastSel=null,shiftDown=false;
+document.addEventListener('click',e=>{const t=e.target;if(t.matches&&t.matches('.selx'))shiftDown=e.shiftKey;},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('.selx'))return;
+  const boxes=[...document.querySelectorAll('.selx')];let targets=[t];
+  if(shiftDown&&lastSel){const a=boxes.findIndex(b=>b.dataset.sel===lastSel),z=boxes.indexOf(t);if(a>=0&&z>=0)targets=boxes.slice(Math.min(a,z),Math.max(a,z)+1);}
+  targets.forEach(b=>{b.checked=t.checked;if(t.checked)SEL.add(b.dataset.sel);else SEL.delete(b.dataset.sel);const row=b.closest('tr,.row');if(row)row.classList.toggle('selr',t.checked);});
+  lastSel=t.dataset.sel;shiftDown=false;selBar();});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-selg],[data-bulk]');if(!b)return;
   if(b.dataset.selg!=null){const sec=b.closest('section.grp');const ids=sec?[...sec.querySelectorAll('.selx')].map(x=>x.dataset.sel):[];
     const all=ids.length&&ids.every(id=>SEL.has(id));ids.forEach(id=>all?SEL.delete(id):SEL.add(id));render();selBar();return;}
