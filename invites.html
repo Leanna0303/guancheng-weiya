@@ -354,6 +354,7 @@ tr.ordr td{background:color-mix(in srgb,var(--gold-pale) 25%,var(--sheet))}
       <div class="search"><input id="q" type="search" placeholder="搜尋單位或人名" aria-label="搜尋單位或人名"></div>
       <button class="primary" id="bBoss" data-w>確認名單</button>
       <button id="bAdd" data-w>＋ 新增邀請</button>
+      <button id="bSend" data-w>📨 一鍵發邀請</button>
       <button id="bRemind" data-w>📣 一鍵催回覆</button>
       <button id="bWeb" data-w>同步網站報名</button>
       <button id="bExport">匯出出席名單</button>
@@ -697,9 +698,9 @@ ${txt}`,{modelTier:'quick'});
   }catch(e){$('r_aim').textContent=e&&e.code==='rate_limited'?'AI 忙碌中，請稍後再試':e&&e.code==='not_granted'?'沒有開啟 AI 權限':'整理失敗，請直接手動填寫';}
   finally{btn.disabled=false;}}
 
-function tmpl(i,kind){const c=CFG;const who=i.contact?i.contact.split(/[、，, ]/)[0]:'您';
-  return kind==='invite'?`${who}您好：\n冠成家電即將舉辦「37 周年慶暨歲末年終寒冬送暖晚會」，誠摯邀請${i.unit?' '+i.unit+' ':''}共襄盛舉。\n\n📅 日期：${c.date}\n⏰ 時間：${c.time}\n📍 地點：${c.venue}\n\n請於 ${c.deadline||'近日'} 前透過以下網址回覆出席人數與名單：\n${c.site}\n（如有吃素，或帶小朋友需要兒童椅，也請在名單中註明）\n\n感謝您一直以來的支持，期待與您相見！\n${c.sender} 敬邀`
-   :`${who}您好：\n不好意思打擾了～想跟您確認冠成家電 37 周年慶尾牙晚會（${c.date}）的出席狀況。\n方便的話請幫忙在這裡回覆人數與名單（吃素、需要兒童椅也請註明）：\n${c.site}\n${c.deadline?`（${c.deadline} 截止）\n`:''}也可以直接回覆這則訊息告訴我，謝謝您！\n${c.sender}`;}
+function tmpl(i,kind){const c=CFG;const who='';
+  return kind==='invite'?`您好：\n冠成家電即將舉辦「37 周年慶暨歲末年終寒冬送暖晚會」，誠摯邀請您共襄盛舉。\n\n📅 日期：${c.date}\n⏰ 時間：${c.time}\n📍 地點：${c.venue}\n\n請於 ${c.deadline||'近日'} 前透過以下網址回覆出席人數與名單：\n${c.site}\n（如有吃素，或帶小朋友需要兒童椅，也請在名單中註明）\n\n感謝您一直以來的支持，期待與您相見！\n${c.sender} 敬邀`
+   :`您好：\n不好意思打擾了～想跟您確認冠成家電 37 周年慶尾牙晚會（${c.date}）的出席狀況。\n方便的話請幫忙在這裡回覆人數與名單（吃素、需要兒童椅也請註明）：\n${c.site}\n${c.deadline?`（${c.deadline} 截止）\n`:''}也可以直接回覆這則訊息告訴我，謝謝您！\n${c.sender}`;}
 function msgDlg(i,kind){
   openDlg(`<h3>${kind==='invite'?'💬 邀請訊息':'💬 催回覆訊息'}：${esc(i.unit)}</h3><p class="sub">${esc(i.contact)}　·　可以直接修改，按「複製」後貼到 LINE。</p>
    <textarea id="m_txt" class="msgbox">${esc(tmpl(i,kind))}</textarea>
@@ -887,28 +888,32 @@ $('bAdd').onclick=()=>editDlg(null);
 $('bPrintA').onclick=printDlg;
 $('bSet').onclick=setDlg;
 // ---------- 一鍵催回覆：所有已發出、還沒回覆的單位 ----------
-$('bRemind').onclick=()=>{
-  const L=[...INV.values()].filter(i=>stage(i)==='wait').sort((a,b)=>(days(b.sentAt)??0)-(days(a.sentAt)??0));
-  if(!L.length){toast('目前沒有等回覆的單位 👍');return;}
-  const row=i=>`<div class="rm" data-id="${i.id}" style="border:1px solid var(--hair);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
-     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><b>${esc(i.unit)}</b><span class="muted" style="font-size:13.5px">${esc(i.contact||'')}　·　發出 ${days(i.sentAt)??'?'} 天　·　已催 ${(i.reminders||[]).length} 次${(i.reminders||[]).length?`（上次 ${esc((i.reminders||[]).slice(-1)[0])}）`:''}</span></div>
-     <textarea class="msgbox" style="min-height:120px">${esc(tmpl(i,'remind'))}</textarea>
-     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button data-rmcopy>複製</button><button class="ok" data-rmdone>複製並記錄已催</button></div></div>`;
-  const list=L.map(i=>`・${i.unit}${i.contact?`（${i.contact}）`:''}　發出 ${days(i.sentAt)??'?'} 天、已催 ${(i.reminders||[]).length} 次`).join('\n');
-  openDlg(`<h3>📣 一鍵催回覆（${L.length} 個單位）</h3>
-   <p class="sub">每個單位的提醒訊息都寫好了，可以直接修改。按「複製」貼到 LINE 傳給對方，傳完按「複製並記錄已催」，名冊會記下催過的日期。發出比較久的排在前面。</p>
-   <details style="margin:-2px 0 4px"><summary style="cursor:pointer;color:var(--muted)">內部用：未回覆名單（可貼到同事群組分工）</summary><textarea id="rmList" class="msgbox" style="min-height:120px">${esc(`還沒回覆的單位（${L.length}）：\n`+list)}</textarea><div style="text-align:right;margin-top:6px"><button id="rmListCopy">複製名單</button></div></details>
-   <div style="display:flex;flex-direction:column;gap:10px;max-height:min(58vh,620px);overflow:auto;padding-right:4px">${L.map(row).join('')}</div>
-   <div class="acts" style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="ghost" id="rmAll">全部標記已催（今天）</button><button id="dCancel">關閉</button></div>`);
+// one generic message for everyone; tick the units it was sent to
+function bulkMsg(kind){
+  const L=[...INV.values()].filter(i=>stage(i)===(kind==='invite'?'send':'wait')).sort(ordCmp);
+  if(!L.length){toast(kind==='invite'?'目前沒有待發送的單位 👍':'目前沒有等回覆的單位 👍');return;}
+  const line=i=>!i.channel||/LINE/.test(i.channel);
+  const row=i=>`<label style="display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:7px 12px;border-top:1px solid var(--hair);cursor:pointer"><input type="checkbox" data-bm="${i.id}" ${line(i)?'checked':''} style="width:20px;height:20px"><span><b>${esc(i.unit)}</b> <span class="muted" style="font-size:13.5px">${esc(i.group)}・${esc(i.contact||'')}・${esc(i.channel||'LINE')}${kind==='remind'?`・發出 ${days(i.sentAt)??'?'} 天・已催 ${(i.reminders||[]).length} 次`:''}</span></span></label>`;
+  openDlg(`<h3>${kind==='invite'?'📨 一鍵發邀請':'📣 一鍵催回覆'}</h3>
+   <p class="sub">每個單位都用同一則訊息，可以直接修改。複製後在 LINE 一個一個貼給對方（或用 LINE 的「分享給多位好友」一次傳），傳完勾選對象按「${kind==='invite'?'標記已發送':'記錄已催'}」。</p>
+   <textarea id="bmT" class="msgbox" style="min-height:220px">${esc(tmpl({},kind))}</textarea>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px"><b>${kind==='invite'?'待發送':'等回覆'} ${L.length} 個單位</b><span style="display:flex;gap:6px"><button class="ghost" id="bmAll">全選</button><button class="ghost" id="bmNone">全不選</button></span></div>
+   <div style="max-height:min(34vh,340px);overflow:auto;border:1px solid var(--hair);border-radius:12px">${L.map(row).join('')}</div>
+   <p class="sub" style="margin-top:4px">紙本、親送的預設不勾（它們走紙本邀請卡）；如果也有傳 LINE 就自己勾起來。</p>
+   <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="dCancel">關閉</button><button class="primary" id="bmCopy">複製訊息</button><button class="ok" id="bmDone">${kind==='invite'?'標記勾選的已發送':'勾選的記錄今天已催'}</button></div>`);
   $('dCancel').onclick=closeDlg;
-  const cp=async t=>{try{await navigator.clipboard.writeText(t);toast('已複製，貼到 LINE 就可以了');}catch(_){toast('請手動選取後按 Ctrl+C');}};
-  $('rmListCopy').onclick=()=>cp($('rmList').value);
-  document.querySelectorAll('.rm').forEach(box=>{const i=INV.get(box.dataset.id);const ta=box.querySelector('textarea');
-    box.querySelector('[data-rmcopy]').onclick=()=>cp(ta.value);
-    box.querySelector('[data-rmdone]').onclick=async e=>{await cp(ta.value);const x=clone(i);x.reminders=(x.reminders||[]).concat(today());e.target.disabled=true;e.target.textContent='✓ 已記錄';box.style.opacity='.55';await save(x);};});
-  $('rmAll').onclick=async e=>{const b=e.target;if(!b.dataset.arm){b.dataset.arm=1;b.textContent=`確定把 ${L.length} 個單位都記為今天已催？再按一次`;return;}
-    b.disabled=true;for(const i of L){const x=clone(INV.get(i.id)||i);x.reminders=(x.reminders||[]).concat(today());await save(x);}closeDlg();toast(`已記錄 ${L.length} 個單位今天已催`);};
-};
+  const boxes=()=>[...document.querySelectorAll('[data-bm]')];
+  $('bmAll').onclick=()=>boxes().forEach(b=>b.checked=true);$('bmNone').onclick=()=>boxes().forEach(b=>b.checked=false);
+  $('bmCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('bmT').value);toast('已複製，貼到 LINE 就可以了');}catch(_){$('bmT').select();toast('請按 Ctrl+C 複製');}};
+  $('bmDone').onclick=async e=>{const ids=boxes().filter(b=>b.checked).map(b=>b.dataset.bm);if(!ids.length){toast('沒有勾選任何單位');return;}
+    const b=e.target;if(!b.dataset.arm){b.dataset.arm=1;b.textContent=`確定 ${ids.length} 個單位？再按一次`;return;}b.disabled=true;
+    const xs=ids.map(id=>{const x=clone(INV.get(id));if(kind==='invite'){x.sent=true;x.sentAt=today();}else x.reminders=(x.reminders||[]).concat(today());x.updatedAt=Date.now();INV.set(x.id,x);return x;});
+    render();try{await Promise.all(xs.map(x=>db.collection('invites').doc(x.id).set(x)));closeDlg();toast(kind==='invite'?`${xs.length} 個單位標記已發送，移到「等回覆」`:`${xs.length} 個單位記錄今天已催`);}
+    catch(_){b.disabled=false;toast('有部分沒存到，請檢查網路後再按一次');}};
+}
+$('bSend').onclick=()=>bulkMsg('invite');
+$('bRemind').onclick=()=>bulkMsg('remind');
+
 async function webRows(){const j=await window.__kcCall({op:'web'});let rows=j.rows||[];
   try{const m=await (await claude.use('db')).doc('config/manual').get();if(m.exists&&m.data().list)rows=rows.concat(m.data().list);}catch(_){}
   // apply corrections made on the 報名與贊助 page (config/webfix)
