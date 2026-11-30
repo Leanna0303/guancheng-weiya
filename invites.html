@@ -246,6 +246,15 @@ table.lg{width:100%;border-collapse:collapse;font-size:15.9px;min-width:980px}
 .lg .u .tag{margin-left:4px}
 .yr{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 5px;margin-right:5px;background:var(--sunk);color:var(--muted);vertical-align:1px}
 .yr.now{background:var(--ok-pale);color:var(--ok)}
+.selx{width:20px;height:20px;accent-color:var(--lacquer);vertical-align:-4px;margin-right:8px;cursor:pointer}
+tr.selr td,.row.selr{background:color-mix(in srgb,var(--gold-pale) 55%,var(--sheet))!important}
+.selg{min-height:28px!important;padding:1px 10px!important;font-size:13px!important;margin-left:6px}
+#selBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--paper);border-radius:18px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:calc(100vw - 24px)}
+#selBar[hidden]{display:none}
+#selBar b{font-size:16px;margin-right:4px}
+#selBar button{min-height:38px;font-size:14.5px;background:var(--sheet);color:var(--ink);border-color:transparent}
+#selBar button.go{background:var(--ok);color:#fff;font-weight:700}
+#selBar button.x{background:transparent;color:var(--paper);border-color:color-mix(in srgb,var(--paper) 40%,transparent)}
 .mv{display:inline-flex;gap:3px;margin-right:8px;vertical-align:middle}
 .mv button{min-height:32px;min-width:32px;padding:0 6px;font-size:15px;border-radius:8px}
 #skipBtn.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
@@ -385,6 +394,7 @@ const DEF_CFG={date:'116 年 1 月（日期確認中）',time:'下午 5:50 入�
 let db=null,sample=null,dl=null,canWrite=true,live=false;
 let INV=new Map(),CFG={...DEF_CFG};
 let filt='all',fgSel='',bossOpen=false,bossAll=false;
+let SEL=new Set();
 const ordCmp=(a,b)=>((a.ord??1e9)-(b.ord??1e9))||a.id.localeCompare(b.id);
 let ordMode=false;
 let viewMode=(()=>{try{const v=localStorage.getItem('kc-inv-view');if(v)return v;}catch(_){}return matchMedia('(min-width:900px)').matches?'table':'card';})();
@@ -434,7 +444,7 @@ function render(){
   const order=[...byG.keys()].sort((a,b)=>(GROUPS.indexOf(a)+99)%99-(GROUPS.indexOf(b)+99)%99);
   $('list').innerHTML=order.length?order.map(g=>{const its=byG.get(g).sort(ordCmp);
     const ppl=its.filter(i=>!i.merge&&i.reply==='yes').reduce((a,i)=>a+people(i),0),ly=its.reduce((a,i)=>a+(Number(i.lyCount)||0),0);
-    const head=`<h2>${esc(g)}<span>${its.length} 筆${ly?`・去年 ${ly} 位`:''}${ppl?`・今年確定 ${ppl} 位`:''}</span></h2>`;
+    const head=`<h2>${esc(g)}<span>${its.length} 筆${ly?`・去年 ${ly} 位`:''}${ppl?`・今年確定 ${ppl} 位`:''}${canWrite?` <button class="ghost selg" data-selg="${esc(g)}">${its.every(i=>SEL.has(i.id))?'取消全選':'全選這類'}</button>`:''}</span></h2>`;
     return viewMode==='table'?`<section class="grp">${head}<div class="tw"><table class="lg"><thead><tr><th style="width:21%">單位</th><th style="width:15%">邀請對象</th><th style="width:5%;text-align:center">去年</th><th style="width:18%">去年贊助・今年高層／備註</th><th style="width:19%">今年進度</th><th style="text-align:right">操作</th></tr></thead><tbody>${its.map(trHTML).join('')}</tbody></table></div></section>`
       :`<section class="grp">${head}<div class="sheet">${its.map(rowHTML).join('')}</div></section>`;}).join('')
     :`<div class="sheet"><div class="empty">${INV.size?(filt==='skip'?'<b>目前沒有不邀請的單位</b>按「不邀」的單位會放在這裡，資料都保留，隨時可以改回邀請。':filt==='wait'?'<b>目前沒有等待回覆的單位</b>發出的邀請都有回音了。':filt==='boss'?'<b>名單都確認好了</b>可以到「待發送」開始發邀請。':'<b>這個條件下沒有資料</b>換個分類或清掉搜尋試試。'):(live?'<b>還沒有名單</b>按「＋ 新增邀請」加入第一筆。':'<b>名冊載入中…</b>')}</div></div>`;
@@ -459,12 +469,12 @@ function parts(i){const st=stage(i);const w=canWrite;
     acts=w&&!i.merge?`<button class="ghost" data-reply="${i.id}">修改回覆</button>`:'';}
   return {st,state,acts,w};}
 function rowHTML(i){const {st,state,acts,w}=parts(i);
-  return `<div class="row"><div class="who"><div class="u">${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站報名</span>':''}${i.channel&&st!=='send'?`<span class="tag">${esc(i.channel)}</span>`:''}</div>${i.contact?`<div class="ct">${esc(i.contact)}</div>`:''}${lyHTML(i)?`<div class="ly">${lyHTML(i)}</div>`:''}</div>
+  return `<div class="row${SEL.has(i.id)?' selr':''}"><div class="who"><div class="u">${canWrite?`<input type="checkbox" class="selx" data-sel="${i.id}" ${SEL.has(i.id)?'checked':''} aria-label="勾選 ${esc(i.unit)}">`:''}${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站報名</span>':''}${i.channel&&st!=='send'?`<span class="tag">${esc(i.channel)}</span>`:''}</div>${i.contact?`<div class="ct">${esc(i.contact)}</div>`:''}${lyHTML(i)?`<div class="ly">${lyHTML(i)}</div>`:''}</div>
    <div class="state">${state.includes('class="line"')?state:`<div class="line">${state}</div>`}</div><div class="acts">${acts}${w?`<button class="ghost" data-edit="${i.id}" aria-label="編輯 ${esc(i.unit)}">編輯</button>`:''}</div></div>`;}
 
 function trHTML(i){const {st,state,acts,w}=parts(i);
   const ly2=[i.lyGift?`<div class="sm"><span class="yr">去年贊助</span>${esc(i.lyGift)}</div>`:'',vipOf(i)?`<div class="mt"><span class="yr ${i.vip!=null?'now':''}">${i.vip!=null?'今年':'去年'}</span>${esc(vipOf(i))}</div>`:''].join('');
-  return `<tr${ordMode?' class="ordr"':''}><td class="u">${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站</span>':''}${i.channel?`<span class="tag">${esc(i.channel)}</span>`:''}</td>
+  return `<tr${ordMode?' class="ordr"':SEL.has(i.id)?' class="selr"':''}><td class="u">${canWrite?`<input type="checkbox" class="selx" data-sel="${i.id}" ${SEL.has(i.id)?'checked':''} aria-label="勾選 ${esc(i.unit)}">`:''}${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站</span>':''}${i.channel?`<span class="tag">${esc(i.channel)}</span>`:''}</td>
    <td class="sm">${esc(i.contact)}</td><td class="n">${i.lyCount!=null?i.lyCount:'<span class="mt">—</span>'}</td><td>${ly2||'<span class="mt">—</span>'}</td>
    <td class="state">${state.includes('class="line"')?state:`<div class="line">${state}</div>`}</td>
    <td class="ac">${acts}${w?`<button class="ghost" data-edit="${i.id}" aria-label="編輯 ${esc(i.unit)}">編輯</button>`:''}</td></tr>`;}
@@ -870,6 +880,24 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.dataset.msg&&i){msgDlg(i,t.dataset.k);return;}
 });
 $('q').addEventListener('input',render);
+// ---------- 勾選多筆，一次改狀態 ----------
+function selBar(){const b=$('selBar');const L=[...SEL].map(id=>INV.get(id)).filter(Boolean);if(!L.length){b.hidden=true;b.innerHTML='';return;}
+  const n=st=>L.filter(i=>stage(i)===st).length;
+  b.innerHTML=`<b>已勾選 ${L.length} 筆</b><button class="go" data-bulk="sent">✓ 標記已發送${n('send')?`（${n('send')}）`:''}</button><button data-bulk="remind">📣 記錄今天已催</button><button data-bulk="unsent">改回待發送</button><button data-bulk="yes">✓ 邀請</button><button data-bulk="no">✗ 不邀</button><button class="x" data-bulk="clear">取消勾選</button>`;b.hidden=false;}
+async function bulkSet(kind){const L=[...SEL].map(id=>INV.get(id)).filter(Boolean);if(!L.length)return;
+  const xs=L.map(i=>{const x=clone(i);if(kind==='sent'){if(!x.sent){x.sent=true;x.sentAt=today();}if(x.boss!=='yes')x.boss='yes';}
+    else if(kind==='unsent'){x.sent=false;x.sentAt='';}else if(kind==='remind'){x.reminders=(x.reminders||[]).concat(today());}else{x.boss=kind;}
+    x.updatedAt=Date.now();INV.set(x.id,x);return x;});
+  SEL.clear();render();selBar();
+  try{await Promise.all(xs.map(x=>db.collection('invites').doc(x.id).set(x)));toast({sent:`${xs.length} 筆標記已發送，移到「等回覆」`,unsent:`${xs.length} 筆改回待發送`,remind:`${xs.length} 筆記錄今天已催`,yes:`${xs.length} 筆設為邀請`,no:`${xs.length} 筆設為不邀`}[kind]);}
+  catch(_){toast('有部分沒存到，請檢查網路後再試');}}
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('.selx'))return;if(t.checked)SEL.add(t.dataset.sel);else SEL.delete(t.dataset.sel);
+  const row=t.closest('tr,.row');if(row)row.classList.toggle('selr',t.checked);selBar();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-selg],[data-bulk]');if(!b)return;
+  if(b.dataset.selg!=null){const sec=b.closest('section.grp');const ids=sec?[...sec.querySelectorAll('.selx')].map(x=>x.dataset.sel):[];
+    const all=ids.length&&ids.every(id=>SEL.has(id));ids.forEach(id=>all?SEL.delete(id):SEL.add(id));render();selBar();return;}
+  const k=b.dataset.bulk;if(k==='clear'){SEL.clear();render();selBar();return;}
+  if((k==='no'||k==='unsent')&&!b.dataset.arm){b.dataset.arm=1;b.textContent='確定？再按一次';return;}bulkSet(k);});
 $('ordBtn').onclick=()=>{ordMode=!ordMode;$('ordBtn').classList.toggle('on',ordMode);$('ordBtn').textContent=ordMode?'✓ 完成排序':'↕ 調整順序';if(ordMode)toast('用 ⤒ ↑ ↓ ⤓ 調整同一類裡的順序，會自動儲存；列印、Excel 也照這個順序');render();};
 async function moveInv(id,how){const me=INV.get(id);if(!me)return;
   const grp=[...INV.values()].filter(i=>i.group===me.group).sort(ordCmp);const k=grp.findIndex(i=>i.id===id);
@@ -943,4 +971,5 @@ render();
 })();
 })();
 </script>
+<div id="selBar" hidden></div>
 </body></html>
