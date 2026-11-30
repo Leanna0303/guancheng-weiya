@@ -219,7 +219,7 @@ function toast(m){const d=document.createElement('div');d.className='toast';d.te
 // the Google Sheet itself is never changed, so a wrong edit can always be undone
 let FIX={};
 const wkey=r=>'w'+hash(H(r,/時間戳記/)||JSON.stringify(r));
-function fixedRows(){return WEB.map(r=>{const k=wkey(r),f=FIX[k];if(f&&f.hide)return null;return{...r,...((f&&f.set)||{}),__k:k,__ed:!!(f&&f.set&&Object.keys(f.set).length)};}).filter(Boolean);}
+function fixedRows(){return WEB.filter(r=>H(r,/類別/)!=='員工').map(r=>{const k=wkey(r),f=FIX[k];if(f&&f.hide)return null;return{...r,...((f&&f.set)||{}),__k:k,__ed:!!(f&&f.set&&Object.keys(f.set).length)};}).filter(Boolean);}
 function webRecs(){return fixedRows().map(r=>({k:r.__k,ed:r.__ed,ts:H(r,/時間戳記/),unit:H(r,/公司|單位名稱/),cat:H(r,/類別/),person:H(r,/貴姓|填表人/),title:H(r,/職稱/),attend:H(r,/是否出席/),
   count:parseInt(H(r,/總參加人數/),10)||0,names:H(r,/參加人員|名單/),veg:parseInt(H(r,/素食/),10)||0,nobeef:parseInt(H(r,/不吃牛/),10)||0,child:parseInt(H(r,/兒童椅/),10)||0,
   sponsor:H(r,/是否.*贊助/),gifts:[H(r,/獎品[（(]?一/),H(r,/獎品[（(]?二/)].join('；').split('；').map(S_).filter(Boolean),due:H(r,/交付/),wish:H(r,/祝賀/),note:H(r,/其他需求|備註/),src:H(r,/^來源$/)})).filter(r=>r.unit||r.person);}

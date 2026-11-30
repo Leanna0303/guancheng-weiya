@@ -274,6 +274,11 @@ h3 small{font-family:var(--body);font-weight:500;font-size:14px;color:var(--mute
   </div>
 
   <div class="site">
+    <div><b>員工出席（員工公告、手機報名、攜伴與素食）</b><div class="d" id="staffN" style="font-size:14.5px;color:var(--muted)">載入中…</div></div>
+    <div class="acts"><a class="btn" href="employees.html">打開 →</a></div>
+  </div>
+
+  <div class="site">
     <div><b>紙本邀請卡（政商、教育界、廠牌高層）</b><div class="d" id="cardN" style="font-size:14.5px;color:var(--muted)">載入中…</div></div>
     <div class="acts"><a class="btn" href="cards.html">打開名單 →</a></div>
   </div>
@@ -429,6 +434,8 @@ function fixFlow(){if(flowFixed||!FLOW||!DB||EDIT)return;flowFixed=true;
     const st=F.stages.find(st=>st.items.some(it=>/發送邀請/.test(it.t)))||F.stages.find(st=>/邀請/.test(st.name));
     if(st){const k=st.items.findIndex(it=>/發送邀請/.test(it.t));
       st.items.splice(k<0?st.items.length:k,0,{id:'i'+Math.random().toString(36).slice(2,9),t:'請人員去大中華領紙本邀請卡 80 份，並先通知大中華我們哪一天、幾點會去領',who:'承辦',tip:'紙本卡名單目前 58 張（工作台「紙本邀請卡」），80 份含備用'});}}
+  F.stages.forEach(st=>st.items.forEach(it=>{if(/冠成公告/.test(it.t)&&!/員工出席/.test(it.tip||''))it.tip='工作台「員工出席」→ 列印員工公告（有報名 QR code），LINE 群組貼「複製 LINE 公告文字」';
+    if(/統計全體同仁/.test(it.t)&&/手動新增名單/.test(it.tip||''))it.tip='工作台「員工出席」自動統計出席、眷屬、素食，並帶進名冊與座位系統';}));
   // 12 月中旬試菜一天，邀國際合展參與同仁
   if(!F.stages.some(st=>st.items.some(it=>/試菜/.test(it.t)))){const nid=()=>'i'+Math.random().toString(36).slice(2,9);
     const inner=F.stages.find(st=>/公司內部/.test(st.name));
@@ -510,6 +517,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText('https://lea
 (async()=>{const db=await claude.use('db');DB=db;
   db.doc('flow/main').onSnapshot(s=>{FLOW=s.exists?s.data():null;fixFlow();renderFlow();});
   db.doc('flow/lottery').onSnapshot(s=>{LOT=s.exists?s.data():null;render();});
+  db.doc('flow/staff').onSnapshot(s=>{const L=s.exists&&s.data().list?s.data().list.filter(e=>e.active!==false):null;$('staffN').textContent=L?`在職 ${L.length} 位；出席人數看「冠成家電員工」那筆，或打開查看誰還沒回覆`:'打開後會用去年的 35 位同仁建立名單';});
   db.doc('flow/cards').onSnapshot(s=>{const L=s.exists&&s.data().list?s.data().list:null;const dd=x=>{const i=x.inv&&INV.find(v=>v.id===x.inv);return i?({yes:'邀請',no:'不邀'}[i.boss]||''):(x.decide||'');};const pp=x=>{const i=x.inv&&INV.find(v=>v.id===x.inv);return !i||!i.channel||/紙本|親送/.test(i.channel);};const LL=L?L.filter(x=>dd(x)!=='不邀'&&pp(x)):null;const W=L?L.filter(x=>!dd(x)&&pp(x)).length:0;$('cardN').textContent=L?`${W?`待討論 ${W} 筆・`:''}要寄 ${LL.length} 張・已寄出 ${LL.filter(x=>x.sent).length} 張・郵寄 ${LL.filter(x=>x.how==='郵寄').length} 張可列印信封標籤`:'58 張（打開後會自動建立名單）';});
   db.doc('check/flow').onSnapshot(s=>{CHK=s.exists?{...s.data()}:{};renderFlow();});
   db.collection('invites').onSnapshot(q=>{INV=q.docs.map(d=>({...d.data(),id:d.id})).map(i=>i.group==='協力廠商'?{...i,group:'協力廠商/同行'}:i);render();});
@@ -522,7 +530,8 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText('https://lea
     let FX={};try{const d=await db.doc('config/webfix').get();FX=(d.exists&&d.data().fix)||{};}catch(_){}
     const hs=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36);};
     const ts=r=>{const k=Object.keys(r).find(h=>/時間戳記/.test(h));return k?String(r[k]??'').trim():'';};
-    WEB=rows.filter(r=>{const f=FX['w'+hs(ts(r)||JSON.stringify(r))];return !(f&&f.hide);}).length;render();}catch(_){}
+    const isStaff=r=>{const k=Object.keys(r).find(h=>/類別/.test(h));return k&&String(r[k]).trim()==='員工';};
+    WEB=rows.filter(r=>{const f=FX['w'+hs(ts(r)||JSON.stringify(r))];return !(f&&f.hide)&&!isStaff(r);}).length;render();}catch(_){}
 })();
 })();
 </script>
