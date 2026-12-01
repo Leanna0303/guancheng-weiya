@@ -537,7 +537,7 @@ function printDlg(){
   let pc={contact:1,count:1,names:1,gift:0,note:1,box:1,memo:0,size:'dense'};try{Object.assign(pc,JSON.parse(localStorage.getItem('kc37-pcols')||'{}'));}catch(_){}
   const n={pending:[...INV.values()].filter(i=>stage(i)==='boss').length,all:[...INV.values()].length};
   openDlg(`<h3>列印 A4 名冊</h3><p class="sub">給老闆看去年的資料，在紙上勾「邀請／不邀」，回來再到「確認名單」逐筆按。</p>
-   <div class="f"><label>範圍</label><div class="radios"><label><input type="radio" name="p_sc" value="pending" ${n.pending?'checked':''}>只印待確認（${n.pending} 筆）</label><label><input type="radio" name="p_sc" value="all" ${n.pending?'':'checked'}>全部名單（${n.all} 筆）</label></div></div>
+   <div class="f"><label>範圍</label><div class="radios"><label><input type="radio" name="p_sc" value="pending" ${n.pending?'checked':''}>只印待確認（${n.pending} 筆）</label><label><input type="radio" name="p_sc" value="yes">確定邀請（${[...INV.values()].filter(i=>i.boss==='yes').length} 筆）</label><label><input type="radio" name="p_sc" value="no">不邀請（${[...INV.values()].filter(i=>i.boss==='no').length} 筆）</label><label><input type="radio" name="p_sc" value="all" ${n.pending?'':'checked'}>全部名單（${n.all} 筆）</label></div></div>
    <div class="f" style="align-items:start"><label>要印的欄位</label><div><div class="radios cols">${PCOLS.map(([k,t])=>`<label><input type="checkbox" data-pcol="${k}" ${pc[k]?'checked':''}>${t}</label>`).join('')}</div><div class="muted" style="margin-top:6px">單位名稱一定會印；勾選會記住，下次不用再選。</div></div></div>
    <div class="f"><label>字體大小</label><div class="radios"><label><input type="radio" name="p_sz" value="dense" ${pc.size!=='big'?'checked':''}>精簡（頁數少）</label><label><input type="radio" name="p_sz" value="big" ${pc.size==='big'?'checked':''}>大字（頁數多）</label></div></div>
    <div class="f"><label>紙張方向</label><div class="radios"><label><input type="radio" name="p_or" value="landscape" checked>橫印（欄位較寬）</label><label><input type="radio" name="p_or" value="portrait">直印</label></div></div>
@@ -545,9 +545,9 @@ function printDlg(){
    <div class="acts" style="display:flex;gap:8px"><button id="dCancel">取消</button><button class="primary" id="dOk">下載列印檔</button></div>`);
   $('dCancel').onclick=closeDlg;
   $('dOk').onclick=()=>{const o={scope:document.querySelector('input[name=p_sc]:checked').value,orient:document.querySelector('input[name=p_or]:checked').value,size:document.querySelector('input[name=p_sz]:checked').value};const sv={size:o.size};document.querySelectorAll('[data-pcol]').forEach(c=>{o[c.dataset.pcol]=c.checked;sv[c.dataset.pcol]=c.checked?1:0;});try{localStorage.setItem('kc37-pcols',JSON.stringify(sv));}catch(_){}
-    const list=[...INV.values()].filter(i=>o.scope==='all'?true:stage(i)==='boss');
+    const list=[...INV.values()].filter(i=>o.scope==='all'?true:o.scope==='yes'?i.boss==='yes':o.scope==='no'?i.boss==='no':stage(i)==='boss');
     if(!list.length){toast('沒有可以列印的名單');return;}
-    offer(o.scope==='all'?'尾牙邀請名冊_全部.html':'尾牙邀請名冊_待老闆確認.html',registerHTML(list,o));closeDlg();};
+    offer({all:'尾牙邀請名冊_全部.html',yes:'尾牙邀請名冊_確定邀請.html',no:'尾牙邀請名冊_不邀請.html'}[o.scope]||'尾牙邀請名冊_待老闆確認.html',registerHTML(list,o));closeDlg();};
 }
 function registerHTML(list,o){
   const D=o.size!=='big';
@@ -603,7 +603,7 @@ ${MC?`.mcg{display:grid;grid-template-columns:repeat(${NC},minmax(0,1fr));gap:0 
 <div class="bar"><span>邀請名冊（${list.length} 筆）</span><button onclick="print()">列印</button><span style="opacity:.85;font-size:12.5px">紙張選 A4・${o.orient==='landscape'?'橫向':'直向'}，並勾選「背景圖形」</span></div>
 <main>
 <div class="cover"><div><small>三十七週年慶・邀請名冊</small><h1>冠成家電尾牙　邀請名冊</h1></div>
-<div class="r">${o.scope==='all'?'全部名單':'待老闆確認'}・共 ${list.length} 筆<br>列印日期：${date}</div></div>
+<div class="r">${({all:'全部名單',yes:'確定邀請',no:'不邀請'})[o.scope]||'待老闆確認'}・共 ${list.length} 筆<br>列印日期：${date}</div></div>
 <div class="sumrow"><span>去年出席合計 <b>${lyTotal}</b> 位（以名單上有記錄的為準）</span>${order.map(g=>`<span>${esc(g)} <b>${byG.get(g).length}</b></span>`).join('')}</div>
 ${order.map(g=>`<h2>${esc(g)}<span>${byG.get(g).length} 筆</span></h2>${tbl(byG.get(g))}`).join('')}
 ${o.box?'<div class="foot"><span>勾選完成後請交回，負責同仁會更新到系統。</span><span>確認人：<span class="sign"></span></span></div>':''}
