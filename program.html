@@ -154,11 +154,31 @@ button:disabled{opacity:.45;cursor:default}
 .notes textarea{width:100%;margin-top:6px;font:inherit;font-size:15.5px;line-height:1.6;border:1px solid var(--gold-line);border-radius:10px;padding:8px 12px;background:var(--sheet);color:var(--ink);resize:vertical;min-height:80px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .bar .hint{font-size:14px;color:var(--muted)}
-.tw{background:var(--sheet);border:1px solid var(--hair);border-radius:16px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:1200px}
-th{font-size:13.5px;color:var(--muted);font-weight:700;text-align:left;padding:10px 8px;background:var(--sunk);white-space:nowrap;position:sticky;top:0;z-index:2}
+.tools{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(6px);margin:-6px 0 -12px;padding:8px 0 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--hair)}
+.tools .sum{font-size:15px;color:var(--ink-2)}.tools .sum b{font-family:var(--num);font-size:21px;color:var(--lacquer);font-variant-numeric:lining-nums tabular-nums}
+.tools .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--hair);border-radius:999px;overflow:hidden;background:var(--sheet)}
+.seg button{border:none;border-radius:0;min-height:38px;padding:6px 14px;font-size:14.5px;background:transparent}
+.seg button[aria-pressed="true"]{background:var(--lacquer);color:var(--on-lacquer);font-weight:700}
+.st{font-size:13.5px;color:var(--muted);min-width:70px}.st.ok{color:var(--ok)}.st.bad{color:var(--warn);font-weight:700}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.tw{background:var(--sheet);border:1px solid var(--hair);border-radius:16px;min-width:1180px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
+th{font-size:14px;color:var(--ink-2);font-weight:700;text-align:left;padding:11px 8px;background:var(--sunk);white-space:nowrap;position:sticky;z-index:5;border-bottom:2px solid var(--gold-line)}
+th:first-child{border-top-left-radius:15px}th:last-child{border-top-right-radius:15px}
+/* the table is not its own scroll box, so the header sticks under the toolbar while the page scrolls (narrow screens scroll sideways) */
+th{top:var(--bh,60px)}
+table.v-host .c-ppt,table.v-host .c-vid{display:none}
+table.v-av .c-who{display:none}
+tbody tr:hover td{background-image:linear-gradient(color-mix(in srgb,var(--gold-pale) 35%,transparent),color-mix(in srgb,var(--gold-pale) 35%,transparent))}
+tbody tr:focus-within td.no{box-shadow:inset 4px 0 0 var(--lacquer)}
+td ::placeholder{color:var(--muted);opacity:.45}
+@media (hover:hover){td.ops .g{opacity:.3;transition:opacity .15s}tr:hover td.ops .g,tr:focus-within td.ops .g{opacity:1}}
 td{padding:6px 6px;border-top:1px solid var(--hair);vertical-align:top;font-size:15.5px}
-td.no{text-align:center;color:var(--muted);width:40px;padding-top:12px}
+tbody tr:first-child td{border-top:none}
+td.no{text-align:center;color:var(--muted);width:44px;padding-top:12px;border-left:4px solid transparent}
+tr.k-lot td.no{border-left-color:var(--gold)}tr.k-gift td.no{border-left-color:var(--ok)}tr.k-prep td.no{border-left-color:var(--muted)}
 td.tm{width:112px}
 td.tm .t{font-family:var(--num);font-size:24px;font-weight:600;line-height:1.1;font-variant-numeric:lining-nums tabular-nums;color:var(--lacquer)}
 td.tm .t.fx{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:4px}
@@ -179,7 +199,7 @@ tr.k-gift td{background:color-mix(in srgb,var(--ok-pale) 45%,var(--sheet))}
 tr.k-prep td{background:var(--sunk)}
 tr.dragover td{box-shadow:inset 0 3px 0 var(--lacquer)}
 td.no .grab{cursor:grab;touch-action:none;padding:4px 0;display:block;font-size:18px;color:var(--gold);user-select:none}
-.kind{font:inherit;font-size:13px;border:1px solid var(--hair);border-radius:8px;background:var(--paper);color:var(--ink-2);padding:2px 4px;margin-top:4px;width:100%}
+.kind{font:inherit;font-size:13px;border:1px solid var(--hair);border-radius:999px;background:var(--paper);color:var(--ink-2);padding:2px 8px;margin:4px 0 0 7px;width:auto}
 .toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:999px;font-size:15px;z-index:120}
 .ovl{position:fixed;inset:0;background:rgba(30,10,12,.5);display:grid;place-items:center;z-index:80;padding:16px}
 .dlg{background:var(--sheet);border-radius:16px;max-width:520px;width:100%;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
@@ -198,10 +218,14 @@ td.no .grab{cursor:grab;touch-action:none;padding:4px 0;display:block;font-size:
 <main>
   <div class="kpis" id="kpis"></div>
   <div class="notes"><b>給音控／主持人的重要提醒</b>（會印在流程表最上方）<textarea id="notes" aria-label="重要提醒"></textarea></div>
-  <div class="bar"><button class="primary" id="bAdd">＋ 新增一段</button>
-    <span class="hint">時間會依「幾分鐘」自動往下算；要固定在某個時間開始，就在那一段填「固定」時間。順序可以用 ↑ ↓ 或拖曳左邊的 ⋮⋮ 調整，都會自動存檔。</span></div>
-  <div class="tw"><table>
-    <thead><tr><th>#</th><th>時間</th><th style="width:26%">節目內容</th><th style="width:15%">上台／負責人</th><th style="width:15%">音控・PPT</th><th style="width:15%">音控・影片</th><th style="width:11%">備註</th><th>調整</th></tr></thead>
+  <div class="legend"><span>時間依「幾分鐘」自動往下算，填「固定」就從那個時間開始；拖曳 ⋮⋮ 或按 ↑ ↓ 調順序，改完自動存檔。</span>
+    <span><i style="background:var(--muted)"></i>準備</span><span><i style="background:var(--gold)"></i>抽獎</span><span><i style="background:var(--ok)"></i>頒獎・公益</span></div>
+  <div class="tools" id="tools"><button class="primary" id="bAdd">＋ 新增一段</button>
+    <span class="sum" id="sum"></span><span class="sp"></span>
+    <span class="seg" role="group" aria-label="畫面顯示"><button data-view="all">完整</button><button data-view="host">主持人看</button><button data-view="av">音控看</button></span>
+    <span class="st" id="st"></span></div>
+  <div class="tw" id="tw"><table id="tbl">
+    <thead><tr><th>#</th><th style="width:118px">時間</th><th style="width:25%">節目內容</th><th class="c-who" style="width:14%">上台／負責人</th><th class="c-ppt" style="width:16%">音控・PPT</th><th class="c-vid" style="width:16%">音控・影片</th><th style="width:11%">備註</th><th style="width:130px">調整</th></tr></thead>
     <tbody id="tb"><tr><td colspan="8" style="padding:30px;text-align:center;color:var(--muted)">載入中…</td></tr></tbody>
   </table></div>
 </main>
@@ -218,7 +242,8 @@ const nid=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const toMin=t=>{const m=/^(\d{1,2})[:：](\d{2})$/.exec(String(t||'').trim());if(!m)return null;let h=+m[1];if(h>=1&&h<12)h+=12;return h*60+(+m[2]);};
 const fmt=m=>{if(m==null)return'';const h=Math.floor(m/60),mm=m%60;return `${h>12?h-12:h}:${String(mm).padStart(2,'0')}`;};
 function times(){let cur=toMin(P.start)??17*60;return P.rows.map(r=>{const f=toMin(r.fix);if(f!=null)cur=f;const s=cur;cur+=Number(r.dur)||0;return{s,e:cur,fx:f!=null};});}
-function save(){if(!DB)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await DB.doc('flow/program').set(P);}catch(_){toast('存檔失敗，請檢查網路');}finally{saveT=null;}},500);}
+function st(t,c){const e=$('st');if(e){e.textContent=t;e.className='st '+(c||'');}}
+function save(){if(!DB)return;clearTimeout(saveT);st('儲存中…');saveT=setTimeout(async()=>{try{await DB.doc('flow/program').set(P);st('✓ 已存檔','ok');}catch(_){st('存檔失敗','bad');toast('存檔失敗，請檢查網路');}finally{saveT=null;}},500);}
 // older saves had one 音控 column (av): put video lines in the new 影片 column, the rest in PPT
 function migrate(d){let ch=false;(d.rows||[]).forEach(r=>{if(r.av!=null&&r.ppt==null){const L=String(r.av).split('\n');r.vid=L.filter(x=>/影片|音樂|樂團/.test(x)&&!/頁/.test(x)).join('\n');r.ppt=L.filter(x=>!(/影片|音樂|樂團/.test(x)&&!/頁/.test(x))).join('\n');delete r.av;ch=true;}});if(ch)setTimeout(save,0);return d;}
 const grow=a=>{a.style.height='auto';a.style.height=a.scrollHeight+'px';};
@@ -231,6 +256,7 @@ function render(){if(!P)return;const T=times();
   $('kpis').innerHTML=`<div class="kpi"><input id="start" value="${esc(P.start)}" aria-label="第一段開始時間"><span>第一段開始（例 17:00）</span></div>`+
     [[fmt(showStart),'迎賓開始'],[fmt(end),'預計結束'],[P.rows.length,'段'],[lotMin+' 分','抽獎合計'],...(clash?[[clash,'固定時間前面超時','warn']]:[])]
     .map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('sum').innerHTML=`<b>${fmt(showStart)}</b> 迎賓 → <b>${fmt(end)}</b> 結束・${P.rows.length} 段`;
   if(document.activeElement!==$('notes')){$('notes').value=P.notes||'';grow($('notes'));}
   $('tb').innerHTML=P.rows.map((r,k)=>{const t=T[k];const over=k>0&&t.fx&&T[k-1].e>t.s;
     return `<tr data-id="${r.id}" class="k-${r.kind||'n'}" draggable="false">
@@ -238,12 +264,12 @@ function render(){if(!P)return;const T=times();
     <td class="tm"><div class="t ${t.fx?'fx':''}">${fmt(t.s)}</div><div class="end">到 ${fmt(t.e)}${over?' <span class="over">前段超時</span>':''}</div>
       <div class="row2"><input data-f="dur" value="${esc(r.dur)}" inputmode="numeric" aria-label="幾分鐘"><span class="u">分</span></div>
       <div class="row2"><input data-f="fix" value="${esc(r.fix||'')}" placeholder="固定" aria-label="固定開始時間" title="要固定在幾點開始就填，例如 18:00；空白就接在上一段後面"></div></td>
-    <td><textarea class="ti" data-f="title" rows="1" aria-label="節目">${esc(r.title)}</textarea><textarea data-f="detail" rows="1" placeholder="細節（可空白）" aria-label="細節">${esc(r.detail)}</textarea>
+    <td><textarea class="ti" data-f="title" rows="1" placeholder="節目名稱" aria-label="節目">${esc(r.title)}</textarea><textarea data-f="detail" rows="1" placeholder="細節（可空白）" aria-label="細節">${esc(r.detail)}</textarea>
       <select class="kind" data-f="kind" aria-label="類型">${KINDS.map(([v,l])=>`<option value="${v}" ${(r.kind||'')===v?'selected':''}>${l}</option>`).join('')}</select></td>
-    <td><textarea data-f="who" rows="1" aria-label="上台／負責人">${esc(r.who)}</textarea></td>
-    <td><textarea data-f="ppt" rows="1" aria-label="音控 PPT">${esc(r.ppt)}</textarea></td>
-    <td><textarea data-f="vid" rows="1" aria-label="音控影片">${esc(r.vid)}</textarea></td>
-    <td><textarea data-f="note" rows="1" aria-label="備註">${esc(r.note)}</textarea></td>
+    <td class="c-who"><textarea data-f="who" rows="1" placeholder="誰上台／負責" aria-label="上台／負責人">${esc(r.who)}</textarea></td>
+    <td class="c-ppt"><textarea data-f="ppt" rows="1" placeholder="播第幾頁" aria-label="音控 PPT">${esc(r.ppt)}</textarea></td>
+    <td class="c-vid"><textarea data-f="vid" rows="1" placeholder="影片／音樂" aria-label="音控影片">${esc(r.vid)}</textarea></td>
+    <td><textarea data-f="note" rows="1" placeholder="備註" aria-label="備註">${esc(r.note)}</textarea></td>
     <td class="ops"><div class="g"><button data-mv="-1" title="往上" aria-label="往上" ${k?'':'disabled'}>↑</button><button data-mv="1" title="往下" aria-label="往下" ${k<P.rows.length-1?'':'disabled'}>↓</button><button data-ins title="在下面插入一段" aria-label="在下面插入">＋</button>
       <button data-mv="top" title="移到最前" aria-label="移到最前" ${k?'':'disabled'}>⤒</button><button data-dup title="複製這一段" aria-label="複製">⧉</button><button class="del" data-del title="刪除" aria-label="刪除">✕</button></div></td></tr>`;}).join('');
   document.querySelectorAll('#tb textarea').forEach(grow);}
@@ -276,7 +302,8 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grab
   drag={id:tr.dataset.id,over:null};tr.style.opacity='.5';document.body.style.userSelect='none';g.setPointerCapture&&g.setPointerCapture(e.pointerId);});
 document.addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY);const tr=el&&el.closest&&el.closest('#tb tr[data-id]');
   document.querySelectorAll('tr.dragover').forEach(x=>x!==tr&&x.classList.remove('dragover'));if(tr&&tr.dataset.id!==drag.id){tr.classList.add('dragover');drag.over=tr.dataset.id;}else drag.over=null;
-  if(e.clientY<60)window.scrollBy(0,-12);else if(e.clientY>innerHeight-60)window.scrollBy(0,12);});
+  const tw=$('tw'),box=tw.scrollHeight>tw.clientHeight+2?tw:null,rc=box?box.getBoundingClientRect():{top:document.querySelector('#tbl thead').getBoundingClientRect().bottom-60,bottom:innerHeight};const tgt=box||window;
+  if(e.clientY<rc.top+80)tgt.scrollBy(0,-12);else if(e.clientY>rc.bottom-60)tgt.scrollBy(0,12);});
 document.addEventListener('pointerup',()=>{if(!drag)return;const d=drag;drag=null;document.body.style.userSelect='';document.querySelectorAll('tr.dragover').forEach(x=>x.classList.remove('dragover'));
   if(d.over){const from=P.rows.findIndex(x=>x.id===d.id),to=P.rows.findIndex(x=>x.id===d.over);if(from>=0&&to>=0){const [x]=P.rows.splice(from,1);P.rows.splice(to,0,x);save();}}render();});
 document.addEventListener('pointercancel',()=>{if(drag){drag=null;render();}});
@@ -313,6 +340,10 @@ function printIt(v,fs){const T=times();const rows=P.rows.map((r,k)=>({r,t:T[k]})
   <table><colgroup><col style="width:5%">${cols.map(c=>`<col style="width:calc(${c[1]} * .95)">`).join('')}</colgroup><thead><tr><th>序</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((x,k)=>`<tr class="k-${x.r.kind||'n'}"><td style="text-align:center">${k+1}</td>${cols.map(c=>cell(x,c[0])).join('')}</tr>`).join('')}</tbody></table></main></body></html>`);w.document.close();}
 
+const setBH=()=>document.documentElement.style.setProperty('--bh',$('tools').offsetHeight+'px');addEventListener('resize',setBH);
+function setView(v){$('tbl').className='v-'+v;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));try{localStorage.setItem('kc37-prog-view',v);}catch(_){}document.querySelectorAll('#tb textarea').forEach(grow);setTimeout(setBH,0);}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+let v0='all';try{v0=localStorage.getItem('kc37-prog-view')||'all';}catch(_){}setView(v0);setBH();addEventListener('resize',setBH);
 (async()=>{const db=await claude.use('db');DB=db;
   db.doc('flow/program').onSnapshot(s=>{if(saveT)return;if(s.exists&&s.data().rows){const ae=document.activeElement;const editing=ae&&ae.closest&&ae.closest('#tb')&&P;P=migrate(s.data());if(!editing)render();}else if(!P){P=JSON.parse(JSON.stringify(SEED));render();save();}});
 })();
