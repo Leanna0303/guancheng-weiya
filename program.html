@@ -352,46 +352,78 @@ let v0='all';try{v0=localStorage.getItem('kc37-prog-view')||'all';}catch(_){}set
 </script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script>
-// big-screen slides for the restaurant: cover, tonight's programme, one slide per segment, closing. Cues for the AV desk go into the speaker notes.
+// big-screen slides for the restaurant: cover, tonight's programme, one slide per segment, closing.
+// Backgrounds are original artwork in ppt/ (made by ppt/make-bg.py); cues for the AV desk go into the speaker notes.
 document.getElementById('bPpt').onclick=async()=>{
   const {P,DB,times,fmt,toast}=window.__prog();
   if(!P||!P.rows.length){toast('流程表還沒有內容');return;}
   if(!window.PptxGenJS){toast('PPT 工具載入失敗，請重新整理再試');return;}
+  toast('正在產生 PPT…');
   let ev={};try{const d=await DB.doc('config/event').get();ev=(d.exists&&d.data())||{};}catch(_){}
+  const img=async n=>{try{const b=await (await fetch('ppt/'+n+'?v=2')).blob();return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});}catch(_){return null;}};
+  const BG={cover:await img('bg-cover.png'),main:await img('bg-main.png'),prize:await img('bg-prize.png')};
   const T=times();const rows=P.rows.map((r,i)=>({...r,t:T[i]})).filter(r=>r.kind!=='prep'&&String(r.title||'').trim());
   if(!rows.length){toast('沒有可放上大螢幕的節目（準備類不會放）');return;}
-  const p=new PptxGenJS();p.layout='LAYOUT_WIDE';const F='Microsoft JhengHei';
-  const bg={color:'5A0E16'},gold='F4D58C',cream='F6E7C8',line='D9BF8A';
-  const frame=s=>{s.background=bg;s.addShape(p.ShapeType.rect,{x:0.3,y:0.3,w:12.73,h:6.9,line:{color:line,width:1},fill:{type:'none'}});};
-  const tm=t=>`${fmt(t.s)}${t.e>t.s?' – '+fmt(t.e):''}`;
-  // cover
-  let s=p.addSlide();frame(s);
-  s.addText('冠成家電 37 週年',{x:0,y:1.6,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:30,color:gold,charSpacing:6});
-  s.addText('尾牙感恩餐會',{x:0,y:2.5,w:13.33,h:1.5,align:'center',fontFace:F,fontSize:72,bold:true,color:'FFFFFF'});
-  s.addText([ev.date,ev.venue].filter(Boolean).join('・')||'歡迎蒞臨',{x:0,y:4.3,w:13.33,h:0.7,align:'center',fontFace:F,fontSize:26,color:cream});
+  const p=new PptxGenJS();p.layout='LAYOUT_WIDE';p.title='冠成家電 37 週年尾牙';
+  const F='Microsoft JhengHei',NUM='Times New Roman',gold='F2D28B',deep='C9A55C',cream='F6E7C8',white='FFFFFF';
+  const bgOf=k=>{const d=BG[k]||BG.main;return d?{data:d}:{color:'4A0A12'};};
+  const slide=k=>{const s=p.addSlide();s.background=bgOf(k);return s;};
+  const brand=s=>s.addText('冠成家電 37 週年 尾牙感恩餐會',{x:0.75,y:0.48,w:6,h:0.4,fontFace:F,fontSize:14,color:deep,charSpacing:3});
+  const cleanWho=w=>String(w||'').split(/[；;\n]/)[0].replace(/[（(][^）)]*(確認|待|暫定|若)[^）)]*[）)]/g,'').trim();
+  const KIND={lot:'抽獎',gift:'頒獎・公益'};
+
+  // 1. cover — big 37 inside the medallion
+  let s=slide('cover');
+  s.addText('冠成家電',{x:0,y:0.95,w:13.33,h:0.6,align:'center',fontFace:F,fontSize:26,color:gold,charSpacing:12});
+  s.addText([{text:'37',options:{fontFace:NUM,fontSize:150,bold:true,color:gold}},{text:' 週年',options:{fontFace:F,fontSize:40,bold:true,color:cream}}],{x:0,y:1.45,w:13.33,h:2.3,align:'center',valign:'middle'});
+  s.addShape(p.ShapeType.line,{x:4.9,y:3.9,w:3.53,h:0,line:{color:deep,width:1}});
+  s.addText('尾牙感恩餐會',{x:0,y:4.0,w:13.33,h:1.2,align:'center',fontFace:F,fontSize:60,bold:true,color:white,charSpacing:10});
+  s.addText([ev.date,ev.venue].filter(Boolean).join('　｜　')||'感謝各界貴賓蒞臨',{x:0,y:5.35,w:13.33,h:0.6,align:'center',fontFace:F,fontSize:22,color:cream,charSpacing:2});
   s.addNotes('封面：迎賓時播放');
-  // tonight's programme: one column up to 10 items, two columns up to 22, then more slides
+
+  // 2. tonight's programme — timeline with gold dots; one column up to 10, two columns up to 22
   const per=rows.length<=10?10:22;
-  for(let k=0;k<rows.length;k+=per){const part=rows.slice(k,k+per);s=p.addSlide();frame(s);
-    s.addText('今晚流程'+(rows.length>per?`（${k/per+1}）`:''),{x:0,y:0.55,w:13.33,h:0.9,align:'center',fontFace:F,fontSize:40,bold:true,color:gold,charSpacing:6});
-    const two=part.length>10,col=two?Math.ceil(part.length/2):part.length,h=Math.min(0.62,5.3/col),fs=two?22:26;
-    part.forEach((r,j)=>{const c=two&&j>=col?1:0,y=1.6+(j-c*col)*h,x0=two?(c?6.95:0.75):2.6;
-      s.addText(fmt(r.t.s),{x:x0,y,w:1.25,h,align:'right',valign:'middle',fontFace:F,fontSize:fs,bold:true,color:gold});
-      s.addText(r.title,{x:x0+1.45,y,w:two?4.3:7.5,h,align:'left',valign:'middle',fontFace:F,fontSize:fs,color:'FFFFFF',fit:'shrink'});});
-    if(two)s.addShape(p.ShapeType.line,{x:6.66,y:1.7,w:0,h:col*h-0.2,line:{color:line,width:0.75}});
+  for(let k=0;k<rows.length;k+=per){const part=rows.slice(k,k+per);s=slide('main');brand(s);
+    s.addText('今晚流程',{x:0.75,y:0.85,w:6,h:0.9,fontFace:F,fontSize:40,bold:true,color:white,charSpacing:8});
+    s.addText('TONIGHT'+(rows.length>per?`  ${k/per+1}`:''),{x:0.78,y:1.6,w:6,h:0.35,fontFace:NUM,fontSize:13,color:deep,charSpacing:10});
+    const two=part.length>10,col=two?Math.ceil(part.length/2):part.length,h=Math.min(0.5,4.95/col),fs=two?19:22,y0=2.2;
+    [0,1].slice(0,two?2:1).forEach(c=>{const x=c?7.0:0.9,n=c?part.length-col:col;
+      s.addShape(p.ShapeType.line,{x:x+1.32,y:y0+h/2,w:0,h:Math.max(0,(n-1)*h),line:{color:deep,width:1.25}});});
+    part.forEach((r,j)=>{const c=two&&j>=col?1:0,y=y0+(j-c*col)*h,x=c?7.0:0.9,hot=r.kind==='lot'||r.kind==='gift';
+      s.addText(fmt(r.t.s),{x,y,w:1.12,h,align:'right',valign:'middle',fontFace:NUM,fontSize:fs,bold:true,color:gold});
+      s.addShape(p.ShapeType.ellipse,{x:x+1.32-0.075,y:y+h/2-0.075,w:0.15,h:0.15,fill:{color:hot?gold:'5A0E16'},line:{color:gold,width:1.25}});
+      s.addText(r.title,{x:x+1.55,y,w:two?4.25:9.5,h,valign:'middle',fontFace:F,fontSize:fs,color:hot?gold:white,bold:hot,fit:'shrink'});});
     s.addNotes('今晚流程總覽');}
-  // one slide per segment
-  rows.forEach((r,i)=>{s=p.addSlide();frame(s);
-    s.addText(`${i+1} / ${rows.length}`,{x:10.8,y:0.55,w:2,h:0.5,align:'right',fontFace:F,fontSize:16,color:line});
-    s.addText(tm(r.t),{x:0,y:1.25,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:32,color:gold,charSpacing:4});
-    s.addText(r.title,{x:0.8,y:2.15,w:11.73,h:2.0,align:'center',valign:'middle',fontFace:F,fontSize:60,bold:true,color:'FFFFFF',fit:'shrink'});
-    const who=String(r.who||'').split(/[；;\n]/)[0].replace(/[（(][^）)]*(確認|待|暫定|若)[^）)]*[）)]/g,'').trim();
-    if(who)s.addText(who,{x:0.8,y:4.4,w:11.73,h:1.3,align:'center',valign:'top',fontFace:F,fontSize:28,color:cream,fit:'shrink'});
-    s.addNotes([`${tm(r.t)} ${r.title}`,r.detail&&('內容：'+r.detail),r.ppt&&('音控・PPT：'+r.ppt),r.vid&&('音控・影片：'+r.vid),r.note&&('備註：'+r.note)].filter(Boolean).join('\n'));});
-  // closing
-  s=p.addSlide();frame(s);
-  s.addText('感謝您的蒞臨',{x:0,y:2.2,w:13.33,h:1.4,align:'center',fontFace:F,fontSize:64,bold:true,color:'FFFFFF'});
-  s.addText('敬祝 新年快樂・闔家平安',{x:0,y:3.9,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:30,color:gold,charSpacing:4});
+
+  // 3. one slide per segment: big time on the left, title on the right, progress dots and "next" at the bottom
+  rows.forEach((r,i)=>{const hot=r.kind==='lot'||r.kind==='gift';s=slide(hot?'prize':'main');
+    const nx=rows[i+1];
+    if(hot){
+      s.addText(KIND[r.kind],{x:5.67,y:0.95,w:2,h:0.5,align:'center',valign:'middle',fontFace:F,fontSize:18,bold:true,color:'5A0E16',fill:{color:gold},rectRadius:0.25,shape:p.ShapeType.roundRect});
+      s.addText(r.title,{x:0.9,y:1.75,w:11.53,h:2.2,align:'center',valign:'middle',fontFace:F,fontSize:66,bold:true,color:white,fit:'shrink',shadow:{type:'outer',color:'2A0006',blur:8,offset:3,angle:90,opacity:0.6}});
+      s.addText(`${fmt(r.t.s)}${r.t.e>r.t.s?' – '+fmt(r.t.e):''}`,{x:0,y:4.0,w:13.33,h:0.7,align:'center',fontFace:NUM,fontSize:30,color:gold,charSpacing:4});
+      const who=cleanWho(r.who);if(who)s.addText(who,{x:1.2,y:4.75,w:10.93,h:0.9,align:'center',valign:'top',fontFace:F,fontSize:24,color:cream,fit:'shrink'});
+    }else{brand(s);
+      s.addText(fmt(r.t.s),{x:0.75,y:2.4,w:3.6,h:1.6,align:'right',valign:'middle',fontFace:NUM,fontSize:96,bold:true,color:gold});
+      if(r.t.e>r.t.s)s.addText('至 '+fmt(r.t.e),{x:0.75,y:3.95,w:3.6,h:0.5,align:'right',fontFace:F,fontSize:20,color:deep});
+      s.addShape(p.ShapeType.line,{x:4.75,y:2.3,w:0,h:2.6,line:{color:deep,width:1.5}});
+      s.addText(r.title,{x:5.15,y:2.25,w:7.4,h:1.9,valign:'middle',fontFace:F,fontSize:54,bold:true,color:white,fit:'shrink'});
+      const who=cleanWho(r.who);if(who)s.addText(who,{x:5.15,y:4.15,w:7.4,h:0.9,valign:'top',fontFace:F,fontSize:24,color:cream,fit:'shrink'});}
+    // progress
+    const n=rows.length,x0=1.0,x1=12.33,yy=6.35,stp=n>1?(x1-x0)/(n-1):0;
+    s.addShape(p.ShapeType.line,{x:x0,y:yy,w:x1-x0,h:0,line:{color:deep,width:0.75,transparency:40}});
+    if(i>0)s.addShape(p.ShapeType.line,{x:x0,y:yy,w:stp*i,h:0,line:{color:gold,width:2}});
+    rows.forEach((_,j)=>{const d=j===i?0.22:0.1;s.addShape(p.ShapeType.ellipse,{x:x0+stp*j-d/2,y:yy-d/2,w:d,h:d,fill:{color:j<=i?gold:'3A060C'},line:{color:gold,width:j===i?1.5:0.75}});});
+    s.addText(`${i+1} / ${n}`,{x:0.9,y:6.5,w:2,h:0.4,fontFace:NUM,fontSize:13,color:deep});
+    if(nx)s.addText([{text:'下一個　',options:{color:deep}},{text:`${fmt(nx.t.s)}  ${nx.title}`,options:{color:cream}}],{x:5.3,y:6.5,w:7.1,h:0.4,align:'right',fontFace:F,fontSize:15,fit:'shrink'});
+    s.addNotes([`${fmt(r.t.s)}${r.t.e>r.t.s?' – '+fmt(r.t.e):''}  ${r.title}`,r.detail&&('內容：'+r.detail),r.ppt&&('音控・PPT：'+r.ppt),r.vid&&('音控・影片：'+r.vid),r.note&&('備註：'+r.note)].filter(Boolean).join('\n'));});
+
+  // 4. closing
+  s=slide('cover');
+  s.addText('感謝蒞臨',{x:0,y:1.75,w:13.33,h:1.6,align:'center',fontFace:F,fontSize:88,bold:true,color:white,charSpacing:16});
+  s.addShape(p.ShapeType.line,{x:4.9,y:3.55,w:3.53,h:0,line:{color:deep,width:1}});
+  s.addText('敬祝　新年快樂・闔家平安・萬事如意',{x:0,y:3.75,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:28,color:gold,charSpacing:4});
+  s.addText('冠成家電　全體同仁　敬上',{x:0,y:4.75,w:13.33,h:0.6,align:'center',fontFace:F,fontSize:20,color:cream,charSpacing:4});
   s.addNotes('送客時播放');
   try{await p.writeFile({fileName:'冠成尾牙_大螢幕流程.pptx'});toast(`已下載：封面＋流程總覽＋${rows.length} 個節目＋結尾`);}catch(_){toast('下載失敗，請再試一次');}};
 </script>
