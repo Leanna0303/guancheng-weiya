@@ -243,7 +243,11 @@ table.lg{width:100%;border-collapse:collapse;font-size:15.9px;min-width:980px}
 .lg td{padding:8px 10px;border-top:1px solid var(--hair);vertical-align:top}
 .lg tbody tr:hover td{background:color-mix(in srgb,var(--gold-pale) 40%,var(--sheet))}
 .lg .u b{font-family:var(--display);font-size:17.7px}
-.lg .u .tag{margin-left:4px}
+.lg td.u{min-width:170px}
+.lg td.u b{vertical-align:middle}
+.lg .u .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-left:28px}
+.lg .u .tags .tag{white-space:nowrap;margin:0}
+.lg tr.ordr .u .tags{padding-left:0}
 .yr{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 5px;margin-right:5px;background:var(--sunk);color:var(--muted);vertical-align:1px}
 .yr.now{background:var(--ok-pale);color:var(--ok)}
 .selx{width:20px;height:20px;accent-color:var(--lacquer);vertical-align:-4px;margin-right:8px;cursor:pointer}
@@ -474,7 +478,7 @@ function rowHTML(i){const {st,state,acts,w}=parts(i);
 
 function trHTML(i){const {st,state,acts,w}=parts(i);
   const ly2=[i.lyGift?`<div class="sm"><span class="yr">去年贊助</span>${esc(i.lyGift)}</div>`:'',vipOf(i)?`<div class="mt"><span class="yr ${i.vip!=null?'now':''}">${i.vip!=null?'今年':'去年'}</span>${esc(vipOf(i))}</div>`:''].join('');
-  return `<tr${ordMode?' class="ordr"':SEL.has(i.id)?' class="selr"':''}><td class="u">${canWrite?`<input type="checkbox" class="selx" data-sel="${i.id}" ${SEL.has(i.id)?'checked':''} aria-label="勾選 ${esc(i.unit)}">`:''}${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站</span>':''}${i.channel?`<span class="tag">${esc(i.channel)}</span>`:''}</td>
+  return `<tr${ordMode?' class="ordr"':SEL.has(i.id)?' class="selr"':''}><td class="u">${canWrite?`<input type="checkbox" class="selx" data-sel="${i.id}" ${SEL.has(i.id)?'checked':''} aria-label="勾選 ${esc(i.unit)}">`:''}${ordMode&&canWrite?`<span class="mv"><button data-mv="top" data-mid="${i.id}" title="移到這類最前面" aria-label="移到最前面">⤒</button><button data-mv="-1" data-mid="${i.id}" aria-label="往上">↑</button><button data-mv="1" data-mid="${i.id}" aria-label="往下">↓</button><button data-mv="end" data-mid="${i.id}" title="移到這類最後面" aria-label="移到最後面">⤓</button></span>`:''}<b>${esc(i.unit)}</b>${(i.brand||i.src==='網站報名'||i.src==='網站新報名'||i.channel)?`<div class="tags">${i.brand?`<span class="tag" style="border-color:var(--gold-line);color:var(--gold)">${esc(i.brand)}</span>`:''}${i.src==='網站報名'||i.src==='網站新報名'?'<span class="tag new">網站</span>':''}${i.channel?`<span class="tag">${esc(i.channel)}</span>`:''}</div>`:''}</td>
    <td class="sm">${esc(i.contact)}</td><td class="n">${i.lyCount!=null?i.lyCount:'<span class="mt">—</span>'}</td><td>${ly2||'<span class="mt">—</span>'}</td>
    <td class="state">${state.includes('class="line"')?state:`<div class="line">${state}</div>`}</td>
    <td class="ac">${acts}${w?`<button class="ghost" data-edit="${i.id}" aria-label="編輯 ${esc(i.unit)}">編輯</button>`:''}</td></tr>`;}
