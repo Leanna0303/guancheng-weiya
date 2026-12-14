@@ -231,14 +231,25 @@ function toast(m){const d=document.createElement('div');d.className='toast';d.te
 const TIERS=['普獎','參獎','貳獎','頭獎','特獎'];
 const tierFor=v=>v>=30000?'特獎':v>=10000?'頭獎':v>=5000?'貳獎':v>=2000?'參獎':'普獎';
 const norm=s=>String(s||'').replace(/\s+/g,'').replace(/(先生|小姐|老闆|董事長|總經理|經理|代表)$/,'');
-// guess a value from the gift text: "現金 6,000 元", "禮券1萬", "紅包 3000"
+// market prices looked up by model number (online average, Dec 2026); value = unit price x quantity
+const MARKET={
+  'SKF850':{p:2600,d:'三洋 6L 氣炸鍋 SK-F850：PChome 2,380、Yahoo 2,366～2,744、網路商城 2,820，均價約 2,600'},
+  'NNGF574':{p:6900,d:'國際牌 27L 變頻燒烤微波爐 NN-GF574：PChome 6,550、Yahoo 6,720～7,490、燦坤 6,550～7,551，均價約 6,900'},
+};
+const mkey=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const qtyOf=t=>{const m=/[×xX＊*]\s*(\d+)|(\d+)\s*(?:台|組|個|份|支|件)/.exec(String(t||''));return m?+(m[1]||m[2]):1;};
+function market(t){const k=mkey(t);for(const [m,v] of Object.entries(MARKET))if(k.includes(m)){const q=qtyOf(t);return{v:v.p*q,d:v.d+(q>1?`，×${q}`:'')};}return null;}
+// guess a value from the gift text: "現金 6,000 元", "禮券1萬", "紅包 3000", "@8300" — numbers inside model codes (SK-F850) are ignored
 function guess(t){t=String(t||'');let m=/(\d+(?:\.\d+)?)\s*萬/.exec(t);if(m)return Math.round(parseFloat(m[1])*10000);
-  const ns=(t.match(/\d[\d,]*/g)||[]).map(x=>parseInt(x.replace(/,/g,''),10)).filter(n=>n>=100);return ns.length?Math.max(...ns):null;}
+  const ns=[];let r;const re=/(@|\$|NT\$?|現金|禮券|禮金|紅包|價值|贊助)?\s*(\d[\d,]*)\s*(元|塊)?/g;
+  while((r=re.exec(t))){const pre=t[r.index-1]||'';if(/[A-Za-z\-]/.test(pre)&&!r[1])continue;if(!r[1]&&!r[3])continue;const n=parseInt(r[2].replace(/,/g,''),10);if(n>=100)ns.push(n);}
+  return ns.length?Math.max(...ns):null;}
 
 let GIFTS=new Map(),L={rows:{},order:[]},DB=null,loaded={g:false,l:false},saveT=null;
 function row(id){const g=GIFTS.get(id)||{};const r=L.rows[id]||{};
-  const value=r.value!=null&&r.value!==''?Number(r.value):guess(g.item);
-  return{id,g,value,guessed:!(r.value!=null&&r.value!==''),tier:r.tier||(value!=null?tierFor(value):''),presenter:r.presenter!=null?r.presenter:(g.person||''),off:!!r.off};}
+  const mk=market(g.item);const manual=r.value!=null&&r.value!=='';
+  const value=manual?Number(r.value):mk?mk.v:guess(g.item);
+  return{id,g,value,guessed:!manual,mk:!manual&&mk?mk.d:'',tier:r.tier||(value!=null?tierFor(value):''),presenter:r.presenter!=null?r.presenter:(g.person||''),off:!!r.off};}
 function order(){const ids=[...GIFTS.keys()];const known=L.order.filter(id=>GIFTS.has(id));const extra=ids.filter(id=>!known.includes(id));return known.concat(extra);}
 function save(){if(!DB)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await DB.doc('flow/lottery').set(L);}catch(_){toast('存檔失敗，請檢查網路');}finally{saveT=null;}},500);}
 function active(){const a=order().map(row).filter(r=>!r.off);let rd=0,last=null;a.forEach(r=>{const u=norm(r.g.unit)||r.id;if(!L.brand||u!==last){rd++;last=u;}r.round=rd;});return a;}
@@ -269,7 +280,7 @@ function render(){
     return head+`<tr class="${r.off?'off':''} ${!r.off&&flagged.has(n)?'flag':''}" data-id="${r.id}">
     <td class="no">${r.off?'—':n}</td>
     <td><div class="it">${esc(r.g.item||'（未填品項）')}</div><div class="sm">${esc(r.g.unit||'')}${r.g.received?'':' <span class="tag warn">未收到</span>'}</div></td>
-    <td><input type="number" min="0" step="100" data-f="value" value="${r.value??''}" placeholder="填金額" aria-label="價值">${r.guessed&&r.value!=null?'<div class="sm">自動判讀</div>':''}</td>
+    <td><input type="number" min="0" step="100" data-f="value" value="${r.value??''}" placeholder="填金額" aria-label="價值">${r.mk?`<div class="sm" title="${esc(r.mk)}" style="color:var(--ok)">依型號查的市價</div>`:r.guessed&&r.value!=null?'<div class="sm">自動判讀</div>':''}</td>
     <td><select data-f="tier" aria-label="級別">${['',...TIERS].map(t=>`<option ${t===r.tier?'selected':''} value="${t}">${t||'—'}</option>`).join('')}</select></td>
     <td><input type="text" data-f="presenter" value="${esc(r.presenter)}" placeholder="誰上台頒" aria-label="頒獎人"></td>
     <td><input type="checkbox" data-f="off" ${r.off?'checked':''} aria-label="這項不抽"></td>
