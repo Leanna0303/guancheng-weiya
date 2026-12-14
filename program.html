@@ -212,7 +212,7 @@ td.no .grab{cursor:grab;touch-action:none;padding:4px 0;display:block;font-size:
 
 <header class="top"><div class="in">
   <div><a class="back" href="admin.html">← 回工作台</a><h1>活動流程表</h1></div>
-  <div class="acts"><button id="bReset">還原建議版本</button><button id="bPrint" class="gold">🖨 列印 A4 橫式</button></div>
+  <div class="acts"><button id="bReset">還原建議版本</button><button id="bPpt">🖥 大螢幕 PPT</button><button id="bPrint" class="gold">🖨 列印 A4 橫式</button></div>
 </div></header>
 
 <main>
@@ -238,6 +238,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
 const KINDS=[['','一般'],['prep','準備（不印給主持人）'],['lot','抽獎'],['gift','頒獎・公益']];
 let P=null,DB=null,saveT=null;
+window.__prog=()=>({P,DB,times,fmt,toast});
 const nid=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const toMin=t=>{const m=/^(\d{1,2})[:：](\d{2})$/.exec(String(t||'').trim());if(!m)return null;let h=+m[1];if(h>=1&&h<12)h+=12;return h*60+(+m[2]);};
 const fmt=m=>{if(m==null)return'';const h=Math.floor(m/60),mm=m%60;return `${h>12?h-12:h}:${String(mm).padStart(2,'0')}`;};
@@ -348,5 +349,50 @@ let v0='all';try{v0=localStorage.getItem('kc37-prog-view')||'all';}catch(_){}set
   db.doc('flow/program').onSnapshot(s=>{if(saveT)return;if(s.exists&&s.data().rows){const ae=document.activeElement;const editing=ae&&ae.closest&&ae.closest('#tb')&&P;P=migrate(s.data());if(!editing)render();}else if(!P){P=JSON.parse(JSON.stringify(SEED));render();save();}});
 })();
 })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script>
+// big-screen slides for the restaurant: cover, tonight's programme, one slide per segment, closing. Cues for the AV desk go into the speaker notes.
+document.getElementById('bPpt').onclick=async()=>{
+  const {P,DB,times,fmt,toast}=window.__prog();
+  if(!P||!P.rows.length){toast('流程表還沒有內容');return;}
+  if(!window.PptxGenJS){toast('PPT 工具載入失敗，請重新整理再試');return;}
+  let ev={};try{const d=await DB.doc('config/event').get();ev=(d.exists&&d.data())||{};}catch(_){}
+  const T=times();const rows=P.rows.map((r,i)=>({...r,t:T[i]})).filter(r=>r.kind!=='prep'&&String(r.title||'').trim());
+  if(!rows.length){toast('沒有可放上大螢幕的節目（準備類不會放）');return;}
+  const p=new PptxGenJS();p.layout='LAYOUT_WIDE';const F='Microsoft JhengHei';
+  const bg={color:'5A0E16'},gold='F4D58C',cream='F6E7C8',line='D9BF8A';
+  const frame=s=>{s.background=bg;s.addShape(p.ShapeType.rect,{x:0.3,y:0.3,w:12.73,h:6.9,line:{color:line,width:1},fill:{type:'none'}});};
+  const tm=t=>`${fmt(t.s)}${t.e>t.s?' – '+fmt(t.e):''}`;
+  // cover
+  let s=p.addSlide();frame(s);
+  s.addText('冠成家電 37 週年',{x:0,y:1.6,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:30,color:gold,charSpacing:6});
+  s.addText('尾牙感恩餐會',{x:0,y:2.5,w:13.33,h:1.5,align:'center',fontFace:F,fontSize:72,bold:true,color:'FFFFFF'});
+  s.addText([ev.date,ev.venue].filter(Boolean).join('・')||'歡迎蒞臨',{x:0,y:4.3,w:13.33,h:0.7,align:'center',fontFace:F,fontSize:26,color:cream});
+  s.addNotes('封面：迎賓時播放');
+  // tonight's programme: one column up to 10 items, two columns up to 22, then more slides
+  const per=rows.length<=10?10:22;
+  for(let k=0;k<rows.length;k+=per){const part=rows.slice(k,k+per);s=p.addSlide();frame(s);
+    s.addText('今晚流程'+(rows.length>per?`（${k/per+1}）`:''),{x:0,y:0.55,w:13.33,h:0.9,align:'center',fontFace:F,fontSize:40,bold:true,color:gold,charSpacing:6});
+    const two=part.length>10,col=two?Math.ceil(part.length/2):part.length,h=Math.min(0.62,5.3/col),fs=two?22:26;
+    part.forEach((r,j)=>{const c=two&&j>=col?1:0,y=1.6+(j-c*col)*h,x0=two?(c?6.95:0.75):2.6;
+      s.addText(fmt(r.t.s),{x:x0,y,w:1.25,h,align:'right',valign:'middle',fontFace:F,fontSize:fs,bold:true,color:gold});
+      s.addText(r.title,{x:x0+1.45,y,w:two?4.3:7.5,h,align:'left',valign:'middle',fontFace:F,fontSize:fs,color:'FFFFFF',fit:'shrink'});});
+    if(two)s.addShape(p.ShapeType.line,{x:6.66,y:1.7,w:0,h:col*h-0.2,line:{color:line,width:0.75}});
+    s.addNotes('今晚流程總覽');}
+  // one slide per segment
+  rows.forEach((r,i)=>{s=p.addSlide();frame(s);
+    s.addText(`${i+1} / ${rows.length}`,{x:10.8,y:0.55,w:2,h:0.5,align:'right',fontFace:F,fontSize:16,color:line});
+    s.addText(tm(r.t),{x:0,y:1.25,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:32,color:gold,charSpacing:4});
+    s.addText(r.title,{x:0.8,y:2.15,w:11.73,h:2.0,align:'center',valign:'middle',fontFace:F,fontSize:60,bold:true,color:'FFFFFF',fit:'shrink'});
+    const who=String(r.who||'').split(/[；;\n]/)[0].replace(/[（(][^）)]*(確認|待|暫定|若)[^）)]*[）)]/g,'').trim();
+    if(who)s.addText(who,{x:0.8,y:4.4,w:11.73,h:1.3,align:'center',valign:'top',fontFace:F,fontSize:28,color:cream,fit:'shrink'});
+    s.addNotes([`${tm(r.t)} ${r.title}`,r.detail&&('內容：'+r.detail),r.ppt&&('音控・PPT：'+r.ppt),r.vid&&('音控・影片：'+r.vid),r.note&&('備註：'+r.note)].filter(Boolean).join('\n'));});
+  // closing
+  s=p.addSlide();frame(s);
+  s.addText('感謝您的蒞臨',{x:0,y:2.2,w:13.33,h:1.4,align:'center',fontFace:F,fontSize:64,bold:true,color:'FFFFFF'});
+  s.addText('敬祝 新年快樂・闔家平安',{x:0,y:3.9,w:13.33,h:0.8,align:'center',fontFace:F,fontSize:30,color:gold,charSpacing:4});
+  s.addNotes('送客時播放');
+  try{await p.writeFile({fileName:'冠成尾牙_大螢幕流程.pptx'});toast(`已下載：封面＋流程總覽＋${rows.length} 個節目＋結尾`);}catch(_){toast('下載失敗，請再試一次');}};
 </script>
 </body></html>
