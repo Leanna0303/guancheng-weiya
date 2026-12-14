@@ -251,6 +251,19 @@ function webRecs(){return fixedRows().map(r=>({k:r.__k,ed:r.__ed,ts:H(r,/時間�
   sponsor:H(r,/是否.*贊助/),gifts:[H(r,/獎品[（(]?一/),H(r,/獎品[（(]?二/)].join('；').split('；').map(S_).filter(Boolean),due:H(r,/交付/),wish:H(r,/祝賀/),note:H(r,/其他需求|備註/),src:H(r,/^來源$/)})).filter(r=>r.unit||r.person);}
 const isYes=r=>!/無法|不克|否/.test(r.attend);
 function invFor(unit){const k=ukey(unit);if(k.length<2)return null;const c=INV.filter(i=>!i.merge);const ck=ucanon(k);const akas=i=>String(i.aka||'').split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);return c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck))||null;}
+// registrations entered or edited here update the matching unit on the 邀請名冊 right away
+let INVRAW=new Map();
+async function syncRoster(units){if(!db)return 0;const recs=webRecs();const done=new Set();let n=0;
+  for(const u of units){const inv=u&&invFor(u);if(!inv||done.has(inv.id))continue;done.add(inv.id);
+    const rs=recs.filter(r=>invFor(r.unit||r.person)===inv);if(!rs.length)continue;
+    const yes=rs.filter(isYes);const names=yes.flatMap(r=>S_(r.names).split(/[，,、\n]/).map(S_).filter(Boolean));
+    const count=yes.reduce((a,r)=>a+(r.count||0),0)||names.length;const d=new Date();
+    const raw=INVRAW.get(inv.id)||{};
+    const next={...raw,boss:'yes',sent:true,sentAt:raw.sentAt||`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,reply:yes.length?'yes':'no',count:yes.length?count:0,names:names.join('，'),veg:yes.reduce((a,r)=>a+(r.veg||0),0),
+      webGift:[...new Set(rs.flatMap(r=>r.gifts))].join('；'),src:'網站報名'};
+    const cmp=o=>JSON.stringify([o.reply,o.count,o.names,o.veg,o.webGift]);if(cmp(raw)===cmp(next))continue;
+    try{await db.collection('invites').doc(inv.id).set(next);n++;}catch(_){}}
+  return n;}
 // website gifts become tracked gift rows automatically
 async function syncWebGifts(){if(!db||!giftsLoaded)return;const recs=webRecs();
   for(const r of recs){for(const g of r.gifts){const id='w'+hash(r.ts+'|'+r.unit+'|'+g);if(!GIFTS.has(id)){const d={unit:r.unit,item:g,due:r.due,received:false,note:'',src:'網站報名',person:[r.person,r.title].filter(Boolean).join(' '),at:Date.now()};GIFTS.set(id,d);try{await db.collection('gifts').doc(id).set(d);}catch(_){}}}}}
@@ -273,7 +286,13 @@ function webView(s){if(!s.recs.length)return '<div class="tw"><div class="empty"
   return `<div class="wf"><input type="search" id="wq" placeholder="🔍 找單位、姓名、贊助品…" value="${esc(WQ)}" aria-label="搜尋報名">
     <span class="seg" role="group" aria-label="篩選">${[['all','全部'],['yes','出席'],['no','不克出席'],['gift','有贊助'],['need','有特殊需求']].map(([k,l])=>`<button data-wf="${k}" class="${WFL===k?'on':''}">${l}</button>`).join('')}</span>
     <span class="sp" style="flex:1"></span><button class="ghost sm" data-wall="1">全部收合／展開</button></div>
-    <div id="wbody">${webBody(s)}</div>${hidList()}`;}
+    <div id="wbody">${webBody(s)}</div>${rosterOnly(s)}${hidList()}`;}
+function rosterOnly(s){const L=INV.filter(i=>!i.merge&&i.reply&&i.group!=='員工'&&!s.recs.some(r=>invFor(r.unit||r.person)===i));if(!L.length)return '';
+  const y=L.filter(i=>i.reply==='yes');
+  return `<h3 style="margin:22px 0 4px;font-family:var(--display)">在邀請名冊登記的回覆 <span class="note" style="font-weight:400">${L.length} 個單位・出席 ${y.reduce((a,i)=>a+(Number(i.count)||0),0)} 人（電話、LINE 回覆，沒有填報名網站）</span></h3>
+  <p class="note" style="margin:0 0 8px">要改人數請到「邀請名冊」按該單位的「修改回覆」。已算進上方「確定出席人數」。</p>
+  <div class="tw"><table><thead><tr><th style="width:22%">單位</th><th style="width:12%">分類</th><th style="width:70px">出席</th><th class="n" style="width:52px">人數</th><th>參加名單</th></tr></thead><tbody>
+  ${L.map(i=>`<tr class="${i.reply==='yes'?'':'nope'}"><td><b>${esc(i.unit)}</b></td><td class="sm2">${esc(i.group||'')}</td><td>${i.reply==='yes'?'<span class="pill yes">出席</span>':'<span class="pill no">不克</span>'}</td><td class="n" style="font-family:var(--num);font-size:19px">${i.reply==='yes'?(i.count||''):''}</td><td class="sm2">${esc(i.names||'')}</td></tr>`).join('')}</tbody></table></div>`;}
 function webBody(s){const q=WQ.trim().toLowerCase();
   const recs=s.recs.filter(r=>{if(WFL==='yes'&&!isYes(r))return false;if(WFL==='no'&&isYes(r))return false;if(WFL==='gift'&&!r.gifts.length)return false;if(WFL==='need'&&!(r.veg||r.nobeef||r.child||r.note))return false;
     return !q||[r.unit,r.person,r.title,r.names,r.gifts.join(' '),r.note,r.cat].join(' ').toLowerCase().includes(q);});
@@ -320,7 +339,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.dataset.wall){const cs=[...document.querySelectorAll('tr.gh')].map(x=>x.dataset.gh);const all=cs.every(c=>SHUT.has(c));cs.forEach(c=>all?SHUT.delete(c):SHUT.add(c));$('wbody').innerHTML=webBody(stats());return;}
   if(b.dataset.tab){tab=b.dataset.tab;render();return;}
   if(b.dataset.wedit){editWeb(b.dataset.wedit);return;}
-  if(b.dataset.wshow){const f={...(FIX[b.dataset.wshow]||{})};delete f.hide;FIX={...FIX,[b.dataset.wshow]:f};render();saveFix('已復原');return;}
+  if(b.dataset.wshow){const f={...(FIX[b.dataset.wshow]||{})};delete f.hide;FIX={...FIX,[b.dataset.wshow]:f};render();saveFix('已復原');const rw=fixedRows().find(r=>r.__k===b.dataset.wshow);if(rw)syncRoster([H(rw,/公司|單位名稱/)]);return;}
   if(b.dataset.delg){const id=b.dataset.delg;GIFTS.delete(id);render();try{await db.collection('gifts').doc(id).delete();}catch(_){toast('刪除失敗');}return;}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.recv){const g=GIFTS.get(t.dataset.recv);g.received=t.checked;g.recvAt=t.checked?new Date().toLocaleDateString('sv-SE'):'';render();try{await db.collection('gifts').doc(t.dataset.recv).set(g);}catch(_){toast('儲存失敗');}}
@@ -354,14 +373,14 @@ function editWeb(k){const raw=WEB.find(r=>wkey(r)===k);if(!raw)return;const cur=
   const oldGiftIds=()=>{const rec=webRecs().find(r=>r.k===k);return rec?rec.gifts.map(g=>'w'+hash(rec.ts+'|'+rec.unit+'|'+g)):[];};
   const after=async(before)=>{const now=new Set(oldGiftIds());for(const id of before){const g=GIFTS.get(id);if(!now.has(id)&&g&&!g.received&&g.src==='網站報名'){GIFTS.delete(id);try{await db.collection('gifts').doc(id).delete();}catch(_){}}}render();await syncWebGifts();render();};
   $('w_c').onclick=()=>$('ovl').hidden=true;
-  $('w_hide').onclick=async()=>{const b=$('w_hide');if(!b.dataset.arm){b.dataset.arm=1;b.textContent='確定隱藏？再按一次';return;}const before=oldGiftIds();FIX={...FIX,[k]:{...(FIX[k]||{}),hide:true,at:Date.now()}};$('ovl').hidden=true;await after(before);saveFix('已隱藏，可在表格下方復原');};
-  if($('w_reset'))$('w_reset').onclick=async()=>{const before=oldGiftIds();const f={...(FIX[k]||{})};delete f.set;FIX={...FIX,[k]:f};$('ovl').hidden=true;await after(before);saveFix('已改回原始資料');};
+  $('w_hide').onclick=async()=>{const b=$('w_hide');if(!b.dataset.arm){b.dataset.arm=1;b.textContent='確定隱藏？再按一次';return;}const before=oldGiftIds();FIX={...FIX,[k]:{...(FIX[k]||{}),hide:true,at:Date.now()}};$('ovl').hidden=true;await after(before);saveFix('已隱藏，可在表格下方復原');syncRoster([H(cur,/公司|單位名稱/)]);};
+  if($('w_reset'))$('w_reset').onclick=async()=>{const before=oldGiftIds();const f={...(FIX[k]||{})};delete f.set;FIX={...FIX,[k]:f};$('ovl').hidden=true;await after(before);saveFix('已改回原始資料');syncRoster([H(cur,/公司|單位名稱/),H(raw,/公司|單位名稱/)]);};
   $('w_ok').onclick=async()=>{const set={};
     WF.forEach(([f,l,re])=>{const v=S_($('w_'+f).value);
       if(f==='gifts'){const h1=Object.keys(raw).find(h=>/獎品[（(]?一/.test(h)),h2=Object.keys(raw).find(h=>/獎品[（(]?二/.test(h));const o=[H(raw,/獎品[（(]?一/),H(raw,/獎品[（(]?二/)].filter(Boolean).join('；');
         if(v!==o){set[h1||'贊助獎品（一）']=v;if(h2)set[h2]='';}return;}
       const h=Object.keys(raw).find(x=>re.test(x))||l;if(v!==H(raw,re))set[h]=v;});
-    const before=oldGiftIds();FIX={...FIX,[k]:{...(FIX[k]||{}),set,at:Date.now()}};$('ovl').hidden=true;await after(before);saveFix(Object.keys(set).length?'已儲存修改':'沒有改到內容');};
+    const before=oldGiftIds();FIX={...FIX,[k]:{...(FIX[k]||{}),set,at:Date.now()}};$('ovl').hidden=true;await after(before);saveFix(Object.keys(set).length?'已儲存修改':'沒有改到內容');const nw=fixedRows().find(r=>r.__k===k);syncRoster([H(cur,/公司|單位名稱/),nw&&H(nw,/公司|單位名稱/)]);};
 }
 
 // ---------- 祝賀詞輪播（投影用） ----------
@@ -388,7 +407,7 @@ const CATS=['廠商','同行','學校／教育界','社團','政府機關／民�
 $('bAddReg').onclick=()=>{
   $('dlg').innerHTML=`<h3>手動報名（出席）</h3><p class="note" style="margin:-4px 0 0">電話、LINE 或當面說要來的，填在這裡就跟網站報名一樣算進統計、名冊同步與匯出。有贊助就填在「贊助品」，不用再按「只登記贊助」。</p>
    <div style="display:flex;flex-direction:column;gap:8px;max-height:min(62vh,580px);overflow:auto;padding-right:4px">
-   <div class="f"><label for="m_unit">單位（必填）</label><input id="m_unit" placeholder="例如：聲寶、和美鎮公所"></div>
+   <div class="f"><label for="m_unit">單位（必填）</label><input id="m_unit" placeholder="打字會跳出名冊上的單位，選它就會連動" list="m_units"><datalist id="m_units">${INV.filter(i=>!i.merge).map(i=>`<option value="${esc(i.unit)}">`).join('')}</datalist></div>
    <div class="f"><label for="m_cat">類別</label><select id="m_cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></div>
    <div class="f"><label for="m_person">聯絡人</label><input id="m_person" placeholder="例如：王志強"></div>
    <div class="f"><label for="m_title">職稱</label><input id="m_title"></div>
@@ -413,7 +432,7 @@ $('bAddReg').onclick=()=>{
     Object.entries(MANH).forEach(([f,h])=>{row[h]=S_($('m_'+f).value);});
     if(!row['總參加人數']&&row['是否出席']==='出席'){const n=row['參加人員名單'].split(/[，,、\n]/).map(S_).filter(Boolean).length;if(n)row['總參加人數']=String(n);}
     const btn=$('m_ok');btn.disabled=true;
-    try{MAN=MAN.concat([row]);WEB=WEBS.concat(MAN);await db.doc('config/manual').set({list:MAN});$('ovl').hidden=true;tab='web';render();await syncWebGifts();render();toast('已新增報名');}
+    try{MAN=MAN.concat([row]);WEB=WEBS.concat(MAN);await db.doc('config/manual').set({list:MAN});$('ovl').hidden=true;tab='web';render();await syncWebGifts();const sy=await syncRoster([unit]);render();const iv=invFor(unit);toast(iv?`已新增報名，邀請名冊「${iv.unit}」已同步更新`:'已新增報名（名冊上沒有這個單位，打開邀請名冊時會加到「網站新報名」）');}
     catch(_){btn.disabled=false;toast('儲存失敗，請檢查網路');}};
 };
 
@@ -470,7 +489,7 @@ $('bXlsx').onclick=async()=>{if(typeof ExcelJS==='undefined'){toast('Excel 元�
 
 render();
 (async()=>{db=await claude.use('db');
-  db.collection('invites').onSnapshot(q=>{READY.add('invites');INV=q.docs.map(d=>({...d.data(),id:d.id})).map(i=>i.group==='協力廠商'?{...i,group:'協力廠商/同行'}:i);render();});
+  db.collection('invites').onSnapshot(q=>{READY.add('invites');INVRAW=new Map(q.docs.map(d=>[d.id,d.data()]));INV=q.docs.map(d=>({...d.data(),id:d.id})).map(i=>i.group==='協力廠商'?{...i,group:'協力廠商/同行'}:i);render();});
   db.collection('gifts').onSnapshot(q=>{READY.add('gifts');GIFTS=new Map(q.docs.map(d=>[d.id,{...d.data()}]));giftsLoaded=true;render();});
   db.collection('sp').onSnapshot(q=>{READY.add('sp');SP=q.docs.map(d=>({...d.data(),id:d.id}));});
   db.collection('sg').onSnapshot(q=>{READY.add('sg');SG=q.docs.map(d=>({...d.data(),id:d.id}));});
