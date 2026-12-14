@@ -641,6 +641,7 @@ function editDlg(i){const isNew=!i;i=i?clone(i):{id:'m'+Date.now().toString(36),
    <div class="f"><label for="e_addr">地址／電話</label><input id="e_addr" value="${esc([i.addr,i.fax].filter(Boolean).join('　'))}"></div>
    <div class="f"><label for="e_ly">去年紀錄</label><input id="e_ly" value="${esc(lyText(i))}" placeholder="例：去年 3 人・贊助 微波爐"></div>
    <div class="f"><label for="e_brand">代表品牌</label><input id="e_brand" value="${esc(i.brand||'')}" placeholder="例：國際牌、日立（同品牌會排在一起）" list="brandList"><datalist id="brandList">${['日立','國際牌','東元','聲寶','大金','禾聯','LG','三洋','大同','冰點','奇美','歌林','萬士益','惠而浦','元山'].map(b=>`<option value="${b}">`).join('')}</datalist></div>
+   <div class="f"><label for="e_aka">也叫做（別名）</label><input id="e_aka" value="${esc(i.aka||'')}" placeholder="例：台灣松下、Panasonic（多個用、隔開）"><div class="sm muted">網站報名填的公司名稱跟這裡一樣，就會自動算到這一家</div></div>
    <div class="f"><label for="e_merge">回覆併入</label><input id="e_merge" value="${esc(i.merge)}" placeholder="只寄卡給高層、由業務統一回覆時，填該單位名稱"></div>
    ${!isNew?`<div class="f"><label>進度</label><div class="radios"><label><input type="checkbox" id="e_sent" ${i.sent?'checked':''}>已發送</label><label>老闆確認 <select id="e_boss" style="width:auto"><option value="pending" ${i.boss!=='yes'&&i.boss!=='no'?'selected':''}>待確認</option><option value="yes" ${i.boss==='yes'?'selected':''}>邀請</option><option value="no" ${i.boss==='no'?'selected':''}>不邀</option></select></label></div></div>`:''}
    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">${!isNew?'<button class="ghost" id="dDel" style="margin-right:auto;color:var(--warn)">刪除這筆</button>':''}<button id="dCancel">取消</button><button class="primary" id="dOk">儲存</button></div>`);
@@ -650,7 +651,7 @@ function editDlg(i){const isNew=!i;i=i?clone(i):{id:'m'+Date.now().toString(36),
     undoToast(`已刪除「${orig.unit}」`,async()=>{await save(orig);toast(`已還原「${orig.unit}」`);});};
   $('dOk').onclick=async()=>{const u=S_($('e_unit').value);if(!u){toast('請填單位名稱');return;}
     const lyChanged=S_($('e_ly').value)!==lyText(i);
-    Object.assign(i,{brand:S_($('e_brand').value),unit:u,contact:S_($('e_ct').value),group:$('e_g').value,channel:$('e_ch').value,merge:S_($('e_merge').value)});
+    Object.assign(i,{brand:S_($('e_brand').value),aka:S_($('e_aka').value),unit:u,contact:S_($('e_ct').value),group:$('e_g').value,channel:$('e_ch').value,merge:S_($('e_merge').value)});
     const ad=S_($('e_addr').value);if(ad!==[i.addr,i.fax].filter(Boolean).join('　')){i.addr=ad;i.fax='';}
     if(lyChanged){i.lyNote=S_($('e_ly').value);i.lyCount=null;i.lyGift='';}
     {const v=S_($('e_vip').value);if(i.vip!=null||v!==(i.lyNote||''))i.vip=v;}
@@ -750,11 +751,15 @@ function setDlg(){const c=CFG;
 }
 
 // ---------- website import ----------
-const ukey=s=>String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|銷售|\s/g,'').toLowerCase();
+// same company under different names (e.g. 台灣松下 = 國際牌 = Panasonic): map to one key
+const UALIAS=[['panasonic','松下','國際','國際牌'],['heran','禾聯','禾聯碩'],['sanlux','三洋','sanyo'],['teco','東元'],['hitachi','日立'],['kolin','歌林'],['sampo','聲寶'],['tatung','大同'],['lg','樂金'],['daikin','大金']];
+const ucanon=k=>{const b=k.replace(/(電器|電子|電機|家電|空調|行銷|牌)$/,'');for(const g of UALIAS)if(g.includes(b))return g[0];return k;};
+const ukey=s=>(String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|銷售|\s/g,'').toLowerCase());
 const CAT2G={'廠商':'廠商','同行':'外包師傅','學校／教育界':'教育界','學校':'教育界','社團':'社團親友','政商貴賓':'政商','政府機關／民代':'政商','貴賓':'其他貴賓','親友':'社團親友','朋友':'柏緯朋友'};
 function findInv(unit){const k=ukey(unit);if(k.length<2)return null;
   const c=[...INV.values()].filter(i=>!i.merge&&i.src!=='網站新報名');
-  return c.find(i=>ukey(i.unit)===k)||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||null;}
+  const ck=ucanon(k);const akas=i=>S_(i.aka).split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);
+  return c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck))||null;}
 async function importWeb(file){
   if(typeof XLSX==='undefined'){toast('讀檔元件載入失敗，請重新整理');return;}
   let rows;try{const wb=/\.csv$/i.test(file.name)?XLSX.read(await file.text(),{type:'string'}):XLSX.read(await file.arrayBuffer(),{type:'array'});
@@ -779,8 +784,11 @@ async function importRows(rows,mode){
     const cmp=o=>JSON.stringify([o.boss,o.sent,o.reply,o.count,o.names,o.veg,o.note,o.webGift,o.contact,o.brand||'']);
     if(!INV.get(next.id)||cmp(INV.get(next.id))!==cmp(next))changed.push(next);
   }
-  if(mode==='count')return changed.length;
-  if(!changed.length){toast('網站報名沒有新的變化，名冊已經是最新的');return;}
+  // web-only entries that now belong to a roster unit (e.g. 台灣松下 → 國際) are merged away
+  const orphans=[...INV.values()].filter(i=>i.src==='網站新報名'&&!agg.has(i.id)&&findInv(i.unit));
+  if(mode==='count')return changed.length+orphans.length;
+  if(mode==='auto'&&!changed.length&&!orphans.length)return 0;
+  if(!changed.length&&!orphans.length){toast('網站報名沒有新的變化，名冊已經是最新的');return;}
   const splitN=v=>S_(v).split(/[，,、\n]/).map(S_).filter(Boolean);
   const desc=x=>{const o=INV.get(x.id);const st=x.reply==='yes'?`出席 ${x.count} 人`:'不克出席';
     if(!o)return{k:'new',t:`${st}（名單外，加到「網站新報名」）`};
@@ -795,12 +803,14 @@ async function importRows(rows,mode){
     if(S_(o.note)!==S_(x.note)&&x.note)parts.push('備註：'+x.note);
     return{k:'upd',t:parts.join('；')||'聯絡資料更新',manual:o.src&&o.src!=='網站報名'&&o.src!=='網站新報名'&&!!o.reply};};
   const ds=changed.map(x=>({x,...desc(x)}));
+  if(mode==='auto'){const ok=ds.filter(d=>!d.manual).map(d=>d.x);const n=ok.length?await saveMany(ok):0;for(const o of orphans){try{await db.collection('invites').doc(o.id).delete();}catch(_){}}
+    if(n||orphans.length)toast(`已自動同步網站報名：${ds.filter(d=>!d.manual).map(d=>d.x.unit).concat(orphans.map(o=>o.unit+'（併回名冊）')).slice(0,6).join('、')}`);return ds.length-ok.length;}
   const sec=(k,title)=>{const l=ds.filter(d=>d.k===k);return l.length?`<div><b style="font-size:16px">${title}（${l.length}）</b><ul class="muted" style="margin:4px 0 0;padding-left:18px">${l.map(d=>`<li><b style="color:var(--ink)">${esc(d.x.unit)}</b>：${esc(d.t)}${d.manual?' <span style="color:var(--warn)">⚠ 會取代你手動登記的回覆</span>':''}</li>`).join('')}</ul></div>`:'';};
   openDlg(`<h3>匯入網站報名</h3><p class="sub">讀到 ${recs.length} 筆網站報名，有 <b>${changed.length}</b> 個單位要更新，其他單位沒有變化。</p>
-    ${sec('upd','名單有變動')}${sec('first','新回覆')}${sec('new','名單外的新報名')}
+    ${sec('upd','名單有變動')}${sec('first','新回覆')}${sec('new','名單外的新報名')}${orphans.length?`<div><b style="font-size:16px">併回名冊（${orphans.length}）</b><ul class="muted" style="margin:4px 0 0;padding-left:18px">${orphans.map(o=>`<li><b style="color:var(--ink)">${esc(o.unit)}</b>：就是名冊上的「${esc(findInv(o.unit).unit)}」，移除重複的網站新報名</li>`).join('')}</ul></div>`:''}
     <div class="acts" style="display:flex;gap:8px"><button id="dCancel">取消</button><button class="primary" id="dOk">確定更新</button></div>`);
   $('dCancel').onclick=closeDlg;
-  $('dOk').onclick=async()=>{const b=$('dOk');b.disabled=true;b.textContent='更新中…';const n=await saveMany(changed);closeDlg();toast(`已更新 ${n} 個單位`);};
+  $('dOk').onclick=async()=>{const b=$('dOk');b.disabled=true;b.textContent='更新中…';const n=await saveMany(changed);for(const o of orphans){try{await db.collection('invites').doc(o.id).delete();}catch(_){}}closeDlg();toast(`已更新 ${n} 個單位`);};
 }
 
 // ---------- exports ----------
@@ -962,7 +972,7 @@ async function webRows(){const j=await window.__kcCall({op:'web'});let rows=j.ro
 $('bWeb').onclick=async()=>{const b=$('bWeb');b.disabled=true;const t=b.textContent;b.textContent='讀取網站報名中…';
   try{await importRows(await webRows());}catch(_){toast('讀不到網站報名資料，請稍後再試');}finally{b.disabled=false;b.textContent='同步網站報名';}};
 let webChecked=false;async function checkWeb(){if(webChecked||!live||!INV.size)return;webChecked=true;
-  try{const n=await importRows(await webRows(),'count');if(n){$('bWeb').textContent=`同步網站報名（${n} 筆有變動）`;$('bWeb').classList.add('primary');}}catch(_){}}
+  try{const n=await importRows(await webRows(),'auto');if(n){$('bWeb').textContent=`同步網站報名（${n} 筆有變動）`;$('bWeb').classList.add('primary');}}catch(_){}}
 setInterval(()=>{webChecked=false;},300000);
 $('fWeb').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importWeb(f);};
 

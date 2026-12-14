@@ -233,7 +233,10 @@ const S_=v=>String(v??'').trim();
 const GROUPS=['廠商','外包師傅','協力廠商/同行','政商','教育界','廠牌高層','社團親友','柏緯朋友','員工','公益','其他貴賓','網站新報名'];
 let giftsLoaded=false,WEB=[],WEBS=[],MAN=[],INV=[],GIFTS=new Map(),SP=[],SG=[],ST=[],ARR=[],CFG={},db=null,tab='web',webAt=null;
 const H=(r,re)=>{const k=Object.keys(r).find(h=>re.test(h));return k?S_(r[k]):'';};
-const ukey=s=>String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|銷售|\s/g,'').toLowerCase();
+// same company under different names (e.g. 台灣松下 = 國際牌 = Panasonic): map to one key
+const UALIAS=[['panasonic','松下','國際','國際牌'],['heran','禾聯','禾聯碩'],['sanlux','三洋','sanyo'],['teco','東元'],['hitachi','日立'],['kolin','歌林'],['sampo','聲寶'],['tatung','大同'],['lg','樂金'],['daikin','大金']];
+const ucanon=k=>{const b=k.replace(/(電器|電子|電機|家電|空調|行銷|牌)$/,'');for(const g of UALIAS)if(g.includes(b))return g[0];return k;};
+const ukey=s=>(String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|銷售|\s/g,'').toLowerCase());
 const hash=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36);};
 const splitN=v=>S_(v).split(/[，,、\n]/).map(S_).filter(Boolean);
 const countMark=(names,re)=>(S_(names).match(re)||[]).length;
@@ -247,7 +250,7 @@ function webRecs(){return fixedRows().map(r=>({k:r.__k,ed:r.__ed,ts:H(r,/時間�
   count:parseInt(H(r,/總參加人數/),10)||0,names:H(r,/參加人員|名單/),veg:parseInt(H(r,/素食/),10)||0,nobeef:parseInt(H(r,/不吃牛/),10)||0,child:parseInt(H(r,/兒童椅/),10)||0,
   sponsor:H(r,/是否.*贊助/),gifts:[H(r,/獎品[（(]?一/),H(r,/獎品[（(]?二/)].join('；').split('；').map(S_).filter(Boolean),due:H(r,/交付/),wish:H(r,/祝賀/),note:H(r,/其他需求|備註/),src:H(r,/^來源$/)})).filter(r=>r.unit||r.person);}
 const isYes=r=>!/無法|不克|否/.test(r.attend);
-function invFor(unit){const k=ukey(unit);if(k.length<2)return null;const c=INV.filter(i=>!i.merge);return c.find(i=>ukey(i.unit)===k)||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||null;}
+function invFor(unit){const k=ukey(unit);if(k.length<2)return null;const c=INV.filter(i=>!i.merge);const ck=ucanon(k);const akas=i=>String(i.aka||'').split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);return c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck))||null;}
 // website gifts become tracked gift rows automatically
 async function syncWebGifts(){if(!db||!giftsLoaded)return;const recs=webRecs();
   for(const r of recs){for(const g of r.gifts){const id='w'+hash(r.ts+'|'+r.unit+'|'+g);if(!GIFTS.has(id)){const d={unit:r.unit,item:g,due:r.due,received:false,note:'',src:'網站報名',person:[r.person,r.title].filter(Boolean).join(' '),at:Date.now()};GIFTS.set(id,d);try{await db.collection('gifts').doc(id).set(d);}catch(_){}}}}}

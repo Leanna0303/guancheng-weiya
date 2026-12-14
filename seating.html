@@ -678,7 +678,10 @@ function manualAdd(){
 }
 
 // ---------- 照桌名填人 ----------
-const unitKey=s=>String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|\s/g,'');
+// same company under different names (e.g. 台灣松下 = 國際牌 = Panasonic): map to one key
+const UALIAS=[['panasonic','松下','國際','國際牌'],['heran','禾聯','禾聯碩'],['sanlux','三洋','sanyo'],['teco','東元'],['hitachi','日立'],['kolin','歌林'],['sampo','聲寶'],['tatung','大同'],['lg','樂金'],['daikin','大金']];
+const ucanon=k=>{const b=k.replace(/(電器|電子|電機|家電|空調|行銷|牌)$/,'');for(const g of UALIAS)if(g.includes(b))return g[0];return k;};
+const unitKey=s=>(String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|\s/g,'').toLowerCase());
 const tableKey=s=>String(s||'').replace(/\d+$/,'').replace(/[桌席]$/,'').replace(/\s/g,'');
 function fillByName(){
   const named=[...live()].filter(t=>S_(t.name)).sort((a,b)=>rank(a)-rank(b));
@@ -817,7 +820,8 @@ function renderStatsView(){if(view!=='stats')return;
 
 // ---------- 回覆追蹤（邀請名單比對） ----------
 function invMatch(inv){const a=unitKey(inv.unit);if(a.length<2)return null;
-  return S.groups.find(g=>{const b=unitKey(g.company||g.unit);return b.length>=2&&(a.includes(b)||b.includes(a));})||null;}
+  const ca=ucanon(a),cb=inv.brand?ucanon(unitKey(inv.brand)):'';
+  return S.groups.find(g=>{const b=unitKey(g.company||g.unit);return b.length>=2&&(a.includes(b)||b.includes(a));})||S.groups.find(g=>{const b=ucanon(unitKey(g.company||g.unit));return b===ca||(cb&&b===cb);})||null;}
 function renderInvView(){if(view!=='inv')return;
   const inv=S.invites||[];
   const res=inv.map(i=>({i,g:invMatch(i)}));
