@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><script>window.__KC_PREFIXES=['gifts/','flow/','config/'];</script><script>/* Stand-in for the Claude page runtime: the same claude.use('db') / ('downloads') calls,
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><script>window.__KC_PREFIXES=['gifts/','flow/','config/','invites/'];</script><script>/* Stand-in for the Claude page runtime: the same claude.use('db') / ('downloads') calls,
    backed by the 冠成 Apps Script + Google Sheet, with a shared passcode. */
 (()=>{
 const API='https://script.google.com/macros/s/AKfycbx4J4jwRwaeZ1l8qbJXbwGf486TUU8jgg4FR1YHfr9CZgAne3XlDPVl-ayJx8q2mGw/exec';
@@ -249,11 +249,30 @@ function guess(t){t=String(t||'');let m=/(\d+(?:\.\d+)?)\s*萬/.exec(t);if(m)ret
   while((r=re.exec(t))){const pre=t[r.index-1]||'';if(/[A-Za-z\-]/.test(pre)&&!r[1])continue;if(!r[1]&&!r[3])continue;const n=parseInt(r[2].replace(/,/g,''),10);if(n>=100)ns.push(n);}
   return ns.length?Math.max(...ns):null;}
 
-let GIFTS=new Map(),L={rows:{},order:[]},DB=null,loaded={g:false,l:false},saveT=null;
+let GIFTS=new Map(),L={rows:{},order:[]},DB=null,loaded={g:false,l:false},saveT=null,INV=[];
+// who presents a prize: nobody when the sponsor isn't coming; otherwise the highest-ranking person on their attendee list (never simply the form filler)
+const UALIAS=[['panasonic','松下','國際','國際牌'],['heran','禾聯','禾聯碩'],['sanlux','三洋','sanyo'],['teco','東元'],['hitachi','日立'],['kolin','歌林'],['sampo','聲寶'],['tatung','大同'],['lg','樂金'],['daikin','大金']];
+const ucanon=k=>{const b=k.replace(/(電器|電子|電機|家電|空調|行銷|牌)$/,'');for(const g of UALIAS)if(g.includes(b))return g[0];return k;};
+const ukey=s=>String(s||'').replace(/（.*?）|\(.*?\)/g,'').replace(/股份有限公司|有限公司|股份|公司|企業社|台灣|銷售|\s/g,'').toLowerCase();
+function invOf(g){const c=INV.filter(i=>!i.merge);const units=String(g.unit||'').split(/[\/／、]/).map(ukey).filter(k=>k.length>=2);
+  for(const k of units){const ck=ucanon(k);const akas=i=>String(i.aka||'').split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);
+    const hit=c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck));
+    if(hit)return hit;}
+  const n=String(g.person||'').split(/\s/)[0];if(/^[一-鿿]{2,4}$/.test(n)){const h=c.filter(i=>String(i.unit||'').includes(n)||String(i.contact||'').includes(n));if(h.length===1)return h[0];}
+  return null;}
+const RANK=[['副董事長',90],['董事長',100],['總裁',95],['董事',80],['執行副總',78],['副總經理',75],['總經理',85],['執行長',85],['副總',75],['總監',66],['協理',65],['廠長',62],['副處長',58],['處長',60],['副理',45],['經理',50],['襄理',42],['課長',40],['店長',36],['主任',35],['組長',30],['專員',20]];
+const rankOf=t=>{for(const [k,v] of RANK)if(t.includes(k))return v;return 0;};
+function autoPresenter(g){const i=invOf(g);if(!i)return{name:'',why:'名冊找不到這家，請自己填'};
+  if(i.reply==='no')return{name:'',why:`${i.unit} 不克出席，可空白`};
+  if(i.reply!=='yes')return{name:'',why:`${i.unit} 還沒回覆`};
+  const ppl=String(i.names||'').split(/[，,、;；\n]/).map(x=>x.trim()).filter(Boolean);
+  if(!ppl.length)return{name:'',why:`${i.unit} 出席 ${i.count||''} 人，名單未填`};
+  const best=ppl.map((t,k)=>({t,v:rankOf(t),k})).sort((a,b)=>b.v-a.v||a.k-b.k)[0];
+  return{name:best.t,why:best.v?`出席者中職位最高`:`出席名單第一位（沒寫職稱）`};}
 function row(id){const g=GIFTS.get(id)||{};const r=L.rows[id]||{};
   const mk=market(g.item);const manual=r.value!=null&&r.value!=='';
   const value=manual?Number(r.value):mk?mk.v:guess(g.item);
-  return{id,g,value,guessed:!manual,mk:!manual&&mk?mk.d:'',tier:r.tier||(value!=null?tierFor(value):''),presenter:r.presenter!=null?r.presenter:(g.person||''),off:!!r.off};}
+  return{id,g,value,guessed:!manual,mk:!manual&&mk?mk.d:'',tier:r.tier||(value!=null?tierFor(value):''),...(()=>{const own=r.presenter!=null&&String(r.presenter).trim()!==''&&norm(r.presenter)!==norm(g.person);const a=own?null:autoPresenter(g);return{presenter:own?r.presenter:(r.presenter===''&&r.preCleared?'':a.name),preWhy:own?'':a.why};})(),off:!!r.off};}
 function order(){const ids=[...GIFTS.keys()];const known=L.order.filter(id=>GIFTS.has(id));const extra=ids.filter(id=>!known.includes(id));return known.concat(extra);}
 function save(){if(!DB)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await DB.doc('flow/lottery').set(L);}catch(_){toast('存檔失敗，請檢查網路');}finally{saveT=null;}},500);}
 function active(){const a=order().map(row).filter(r=>!r.off);let rd=0,last=null;a.forEach(r=>{const u=norm(r.g.unit)||r.id;if(!L.brand||u!==last){rd++;last=u;}r.round=rd;});return a;}
@@ -266,7 +285,7 @@ function render(){
   const cnt=new Map();act.forEach((r,i)=>{const k=norm(r.presenter);if(!k)return;if(!cnt.has(k))cnt.set(k,{name:r.presenter,at:[],rd:new Set()});const c=cnt.get(k);if(L.brand&&c.rd.has(r.round))return;c.rd.add(r.round);c.at.push(i+1);});
   const dup=[...cnt.values()].filter(x=>x.at.length>1);
   const consec=[];act.forEach((r,i)=>{if(i&&norm(r.presenter)&&norm(r.presenter)===norm(act[i-1].presenter)&&!(L.brand&&r.round===act[i-1].round))consec.push(i+1);});
-  const noVal=act.filter(r=>r.value==null),noPre=act.filter(r=>!r.presenter.trim()),notRecv=act.filter(r=>!r.g.received);
+  const noVal=act.filter(r=>r.value==null),noPre=act.filter(r=>!r.presenter.trim()&&!/不克出席/.test(r.preWhy||'')),notRecv=act.filter(r=>!r.g.received);
   const flagged=new Set();dup.forEach(d=>d.at.forEach(n=>flagged.add(n)));
   $('kpis').innerHTML=[[act.length,'要抽的獎項','gold'],[act.reduce((a,r)=>a+(r.value||0),0).toLocaleString(),'總價值（元）'],[new Set(act.map(r=>norm(r.presenter)).filter(Boolean)).size,'頒獎人數'],[dup.length,'重複的頒獎人',dup.length?'warn':'ok'],[notRecv.length,'還沒收到',notRecv.length?'warn':'ok']]
     .map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
@@ -274,7 +293,7 @@ function render(){
   dup.forEach(d=>C.push(`<span class="w">頒獎人重複</span><span>${esc(d.name)} 上台 ${d.at.length} 次（第 ${d.at.join('、')} 個）。要改成別人，或接受同一人頒多個。</span>`));
   if(consec.length)C.push(`<span class="w">連續上台</span><span>第 ${consec.map(n=>`${n-1}→${n}`).join('、')} 個是同一位頒獎人連續上台，可用 ↑ ↓ 調整，或換一位頒獎人。</span>`);
   if(noVal.length)C.push(`<span class="w">缺價值</span><span>${noVal.length} 項沒有價值，排序會放在最前面：${esc(noVal.slice(0,6).map(r=>r.g.item).join('、'))}${noVal.length>6?'…':''}</span>`);
-  if(noPre.length)C.push(`<span class="w">缺頒獎人</span><span>${noPre.length} 項還沒填頒獎人。</span>`);
+  if(noPre.length)C.push(`<span class="w">缺頒獎人</span><span>${noPre.length} 項還沒有頒獎人（贊助單位會出席或還沒回覆）：${esc(noPre.slice(0,6).map(r=>r.g.unit).join('、'))}。不克出席的單位可以空白，或請我們的長官代頒。</span>`);
   if(notRecv.length)C.push(`<span class="w">未收到</span><span>${notRecv.length} 項贊助品還沒在「報名與贊助」勾已收到。</span>`);
   $('checks').innerHTML=(C.length?C:['<span class="g">✓ 都沒問題</span><span>頒獎人沒有重複，每項都有價值和頒獎人。</span>']).map(x=>`<div>${x}</div>`).join('');
   // table
@@ -286,7 +305,7 @@ function render(){
     <td><div class="it">${esc(r.g.item||'（未填品項）')}</div><div class="sm">${esc(r.g.unit||'')}${r.g.received?'':' <span class="tag warn">未收到</span>'}</div></td>
     <td><input type="number" min="0" step="100" data-f="value" value="${r.value??''}" placeholder="填金額" aria-label="價值">${r.mk?`<div class="sm" title="${esc(r.mk)}" style="color:var(--ok)">依型號查的市價</div>`:r.guessed&&r.value!=null&&!modelOf(r.g.item)?'<div class="sm">自動判讀</div>':r.guessed&&modelOf(r.g.item)?`<div class="sm"><a href="https://www.google.com/search?q=${encodeURIComponent(modelOf(r.g.item)+' 價格')}" target="_blank" rel="noopener" style="color:var(--warn)">🔍 查 ${esc(modelOf(r.g.item))} 市價</a></div>`:''}</td>
     <td><select data-f="tier" aria-label="級別">${['',...TIERS].map(t=>`<option ${t===r.tier?'selected':''} value="${t}">${t||'—'}</option>`).join('')}</select></td>
-    <td><input type="text" data-f="presenter" value="${esc(r.presenter)}" placeholder="誰上台頒" aria-label="頒獎人"></td>
+    <td><input type="text" data-f="presenter" value="${esc(r.presenter)}" placeholder="可空白" aria-label="頒獎人">${r.preWhy?`<div class="sm">${esc(r.preWhy)}</div>`:''}</td>
     <td><input type="checkbox" data-f="off" ${r.off?'checked':''} aria-label="這項不抽"></td>
     <td><div class="mv"><button data-mv="-1" aria-label="往前" ${ix?'':'disabled'}>↑</button><button data-mv="1" aria-label="往後" ${ix<all.length-1?'':'disabled'}>↓</button></div></td></tr>`;}).join('');
 }
@@ -295,7 +314,7 @@ document.addEventListener('change',e=>{const tr=e.target.closest('tr[data-id]');
   const r=L.rows[id]=L.rows[id]||{};
   if(f==='value'){r.value=e.target.value===''?'':Number(e.target.value);if(!r.tierManual)delete r.tier;}
   else if(f==='tier'){r.tier=e.target.value;r.tierManual=!!e.target.value;}
-  else if(f==='presenter')r.presenter=e.target.value.trim();
+  else if(f==='presenter'){r.presenter=e.target.value.trim();r.preCleared=r.presenter==='';}
   else if(f==='off')r.off=e.target.checked;
   if(!L.order.length)L.order=order();render();save();});
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-mv]');if(!b)return;const id=b.closest('tr').dataset.id;const o=order();const i=o.indexOf(id),j=i+Number(b.dataset.mv);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];L.order=o;render();save();});
@@ -349,6 +368,7 @@ $('pptBtn').onclick=async()=>{const a=active();if(!a.length){toast('還沒有要
   try{await p.writeFile({fileName:'冠成尾牙抽獎.pptx'});}catch(_){toast('下載失敗，請再試一次');}};
 
 (async()=>{const db=await claude.use('db');DB=db;
+  db.collection('invites').onSnapshot(q=>{INV=q.docs.map(d=>({id:d.id,...d.data()}));render();});
   db.collection('gifts').onSnapshot(q=>{GIFTS=new Map(q.docs.map(d=>[d.id,{...d.data()}]));loaded.g=true;render();});
   db.doc('flow/lottery').onSnapshot(s=>{if(saveT)return;L=s.exists?{rows:{},order:[],...s.data()}:{rows:{},order:[]};loaded.l=true;render();});
 })();
