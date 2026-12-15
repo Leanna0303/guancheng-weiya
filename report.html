@@ -250,12 +250,16 @@ function webRecs(){return fixedRows().map(r=>({k:r.__k,ed:r.__ed,ts:H(r,/時間�
   count:parseInt(H(r,/總參加人數/),10)||0,names:H(r,/參加人員|名單/),veg:parseInt(H(r,/素食/),10)||0,nobeef:parseInt(H(r,/不吃牛/),10)||0,child:parseInt(H(r,/兒童椅/),10)||0,
   sponsor:H(r,/是否.*贊助/),gifts:[H(r,/獎品[（(]?一/),H(r,/獎品[（(]?二/)].join('；').split('；').map(S_).filter(Boolean),due:H(r,/交付/),wish:H(r,/祝賀/),note:H(r,/其他需求|備註/),src:H(r,/^來源$/)})).filter(r=>r.unit||r.person);}
 const isYes=r=>!/無法|不克|否/.test(r.attend);
+// a registration filed under a company name the roster doesn't use (柏威企業) still finds the roster entry named after the person (吳柏學老闆) or listing them as contact
+function invByPerson(list,person){const n=String(person||'').replace(/\s/g,'').replace(/(先生|小姐|老闆|經理|董事長|總經理|主任|課長|處長)$/,'');if(!/^[\u4e00-\u9fff]{2,4}$/.test(n))return null;
+  const hits=list.filter(i=>!i.merge&&i.src!=='網站新報名'&&(String(i.unit||'').includes(n)||String(i.contact||'').includes(n)));return hits.length===1?hits[0]:null;}
+const invRec=r=>invFor(r.unit||r.person)||invByPerson(INV,r.person);
 function invFor(unit){const k=ukey(unit);if(k.length<2)return null;const c=INV.filter(i=>!i.merge);const ck=ucanon(k);const akas=i=>String(i.aka||'').split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);return c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck))||null;}
 // registrations entered or edited here update the matching unit on the 邀請名冊 right away
 let INVRAW=new Map();
 async function syncRoster(units){if(!db)return 0;const recs=webRecs();const done=new Set();let n=0;
   for(const u of units){const inv=u&&invFor(u);if(!inv||done.has(inv.id))continue;done.add(inv.id);
-    const rs=recs.filter(r=>invFor(r.unit||r.person)===inv);if(!rs.length)continue;
+    const rs=recs.filter(r=>invRec(r)===inv);if(!rs.length)continue;
     const yes=rs.filter(isYes);const names=yes.flatMap(r=>S_(r.names).split(/[，,、\n]/).map(S_).filter(Boolean));
     const count=yes.reduce((a,r)=>a+(r.count||0),0)||names.length;const d=new Date();
     const raw=INVRAW.get(inv.id)||{};
@@ -287,7 +291,7 @@ function webView(s){if(!s.recs.length)return '<div class="tw"><div class="empty"
     <span class="seg" role="group" aria-label="篩選">${[['all','全部'],['yes','出席'],['no','不克出席'],['gift','有贊助'],['need','有特殊需求']].map(([k,l])=>`<button data-wf="${k}" class="${WFL===k?'on':''}">${l}</button>`).join('')}</span>
     <span class="sp" style="flex:1"></span><button class="ghost sm" data-wall="1">全部收合／展開</button></div>
     <div id="wbody">${webBody(s)}</div>${rosterOnly(s)}${hidList()}`;}
-function rosterOnly(s){const L=INV.filter(i=>!i.merge&&i.reply&&i.group!=='員工'&&!s.recs.some(r=>invFor(r.unit||r.person)===i));if(!L.length)return '';
+function rosterOnly(s){const L=INV.filter(i=>!i.merge&&i.reply&&i.group!=='員工'&&!s.recs.some(r=>invRec(r)===i));if(!L.length)return '';
   const y=L.filter(i=>i.reply==='yes');
   return `<h3 style="margin:22px 0 4px;font-family:var(--display)">在邀請名冊登記的回覆 <span class="note" style="font-weight:400">${L.length} 個單位・出席 ${y.reduce((a,i)=>a+(Number(i.count)||0),0)} 人（電話、LINE 回覆，沒有填報名網站）</span></h3>
   <p class="note" style="margin:0 0 8px">要改人數請到「邀請名冊」按該單位的「修改回覆」。已算進上方「確定出席人數」。</p>

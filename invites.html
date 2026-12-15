@@ -760,6 +760,9 @@ function findInv(unit){const k=ukey(unit);if(k.length<2)return null;
   const c=[...INV.values()].filter(i=>!i.merge&&i.src!=='網站新報名');
   const ck=ucanon(k);const akas=i=>S_(i.aka).split(/[、,，\/／\n]/).map(ukey).filter(a=>a.length>=2);
   return c.find(i=>ukey(i.unit)===k)||c.find(i=>akas(i).some(a=>a===k||k.includes(a)))||c.find(i=>{const a=ukey(i.unit);return a.length>=2&&(a.includes(k)||k.includes(a));})||c.find(i=>ucanon(ukey(i.unit))===ck||(i.brand&&ucanon(ukey(i.brand))===ck))||null;}
+// a registration filed under a company name the roster doesn't use (柏威企業) still finds the roster entry named after the person (吳柏學老闆) or listing them as contact
+function invByPerson(list,person){const n=String(person||'').replace(/\s/g,'').replace(/(先生|小姐|老闆|經理|董事長|總經理|主任|課長|處長)$/,'');if(!/^[\u4e00-\u9fff]{2,4}$/.test(n))return null;
+  const hits=list.filter(i=>!i.merge&&i.src!=='網站新報名'&&(String(i.unit||'').includes(n)||String(i.contact||'').includes(n)));return hits.length===1?hits[0]:null;}
 async function importWeb(file){
   if(typeof XLSX==='undefined'){toast('讀檔元件載入失敗，請重新整理');return;}
   let rows;try{const wb=/\.csv$/i.test(file.name)?XLSX.read(await file.text(),{type:'string'}):XLSX.read(await file.arrayBuffer(),{type:'array'});
@@ -770,7 +773,7 @@ async function importRows(rows,mode){
   const recs=rows.map(r=>({brand:H(r,/品牌/),unit:H(r,/公司|單位名稱/),cat:H(r,/類別/),person:H(r,/貴姓|填表人/),title:H(r,/職稱/),attend:H(r,/是否出席/),count:H(r,/總參加人數|參加人數/),names:H(r,/參加人員|名單/),veg:H(r,/素食/),gift:[H(r,/獎品[（(]?一/),H(r,/獎品[（(]?二/)].filter(Boolean).join('；'),note:H(r,/其他需求|備註/)})).filter(r=>r.unit||r.person);
   if(!recs.length){if(mode)return 0;toast('檔案裡沒有報名資料，請確認是「冠成尾牙 網站報名（回覆）」下載的檔案');return;}
   const agg=new Map();
-  recs.forEach(r=>{const inv=findInv(r.unit||r.person);const key=inv?inv.id:'w'+ukey(r.unit||r.person).replace(/[^\w一-鿿]/g,'').slice(0,40);
+  recs.forEach(r=>{const inv=findInv(r.unit||r.person)||invByPerson([...INV.values()],r.person);const key=inv?inv.id:'w'+ukey(r.unit||r.person).replace(/[^\w一-鿿]/g,'').slice(0,40);
     if(!agg.has(key))agg.set(key,{inv,recs:[]});agg.get(key).recs.push(r);});
   const changed=[];let matched=0,fresh=0;
   for(const [key,{inv,recs:rs}] of agg){
@@ -785,7 +788,8 @@ async function importRows(rows,mode){
     if(!INV.get(next.id)||cmp(INV.get(next.id))!==cmp(next))changed.push(next);
   }
   // web-only entries that now belong to a roster unit (e.g. 台灣松下 → 國際) are merged away
-  const orphans=[...INV.values()].filter(i=>i.src==='網站新報名'&&!agg.has(i.id)&&findInv(i.unit));
+  const home=i=>findInv(i.unit)||invByPerson([...INV.values()],S_(i.contact).split(/\s/)[0]);
+  const orphans=[...INV.values()].filter(i=>i.src==='網站新報名'&&!agg.has(i.id)&&home(i));
   if(mode==='count')return changed.length+orphans.length;
   if(mode==='auto'&&!changed.length&&!orphans.length)return 0;
   if(!changed.length&&!orphans.length){toast('網站報名沒有新的變化，名冊已經是最新的');return;}
@@ -807,7 +811,7 @@ async function importRows(rows,mode){
     if(n||orphans.length)toast(`已自動同步網站報名：${ds.filter(d=>!d.manual).map(d=>d.x.unit).concat(orphans.map(o=>o.unit+'（併回名冊）')).slice(0,6).join('、')}`);return ds.length-ok.length;}
   const sec=(k,title)=>{const l=ds.filter(d=>d.k===k);return l.length?`<div><b style="font-size:16px">${title}（${l.length}）</b><ul class="muted" style="margin:4px 0 0;padding-left:18px">${l.map(d=>`<li><b style="color:var(--ink)">${esc(d.x.unit)}</b>：${esc(d.t)}${d.manual?' <span style="color:var(--warn)">⚠ 會取代你手動登記的回覆</span>':''}</li>`).join('')}</ul></div>`:'';};
   openDlg(`<h3>匯入網站報名</h3><p class="sub">讀到 ${recs.length} 筆網站報名，有 <b>${changed.length}</b> 個單位要更新，其他單位沒有變化。</p>
-    ${sec('upd','名單有變動')}${sec('first','新回覆')}${sec('new','名單外的新報名')}${orphans.length?`<div><b style="font-size:16px">併回名冊（${orphans.length}）</b><ul class="muted" style="margin:4px 0 0;padding-left:18px">${orphans.map(o=>`<li><b style="color:var(--ink)">${esc(o.unit)}</b>：就是名冊上的「${esc(findInv(o.unit).unit)}」，移除重複的網站新報名</li>`).join('')}</ul></div>`:''}
+    ${sec('upd','名單有變動')}${sec('first','新回覆')}${sec('new','名單外的新報名')}${orphans.length?`<div><b style="font-size:16px">併回名冊（${orphans.length}）</b><ul class="muted" style="margin:4px 0 0;padding-left:18px">${orphans.map(o=>`<li><b style="color:var(--ink)">${esc(o.unit)}</b>：就是名冊上的「${esc(home(o).unit)}」，移除重複的網站新報名</li>`).join('')}</ul></div>`:''}
     <div class="acts" style="display:flex;gap:8px"><button id="dCancel">取消</button><button class="primary" id="dOk">確定更新</button></div>`);
   $('dCancel').onclick=closeDlg;
   $('dOk').onclick=async()=>{const b=$('dOk');b.disabled=true;b.textContent='更新中…';const n=await saveMany(changed);for(const o of orphans){try{await db.collection('invites').doc(o.id).delete();}catch(_){}}closeDlg();toast(`已更新 ${n} 個單位`);};
