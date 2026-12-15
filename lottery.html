@@ -234,8 +234,12 @@ const norm=s=>String(s||'').replace(/\s+/g,'').replace(/(先生|小姐|老闆|�
 // market prices looked up by model number (online average, Dec 2026); value = unit price x quantity
 const MARKET={
   'SKF850':{p:2600,d:'三洋 6L 氣炸鍋 SK-F850：PChome 2,380、Yahoo 2,366～2,744、網路商城 2,820，均價約 2,600'},
+  'HD65MF1':{p:15000,d:'禾聯 65吋 4K 顯示器 HD-65MF1（無安裝）：friDay 14,397、小蔡電器 14,680、Yahoo 14,996、蝦皮 13,900、PChome 17,460，均價約 15,000'},
+  'TL43DU1TRE':{p:8500,d:'東元 43吋 4K Google TV 顯示器 TL43DU1TRE（無安裝）：Yahoo 8,376～8,724，均價約 8,500（注意：TL43 是 43吋）'},
   'NNGF574':{p:6900,d:'國際牌 27L 變頻燒烤微波爐 NN-GF574：PChome 6,550、Yahoo 6,720～7,490、燦坤 6,550～7,551，均價約 6,900'},
 };
+// a model number in the gift text that has no market price yet, e.g. "HD-65MF1"
+const modelOf=t=>{const m=String(t||'').toUpperCase().match(/\b[A-Z]{1,5}-?[A-Z0-9]*\d[A-Z0-9-]{2,}\b/);return m?m[0]:'';};
 const mkey=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const qtyOf=t=>{const m=/[×xX＊*]\s*(\d+)|(\d+)\s*(?:台|組|個|份|支|件)/.exec(String(t||''));return m?+(m[1]||m[2]):1;};
 function market(t){const k=mkey(t);for(const [m,v] of Object.entries(MARKET))if(k.includes(m)){const q=qtyOf(t);return{v:v.p*q,d:v.d+(q>1?`，×${q}`:'')};}return null;}
@@ -280,7 +284,7 @@ function render(){
     return head+`<tr class="${r.off?'off':''} ${!r.off&&flagged.has(n)?'flag':''}" data-id="${r.id}">
     <td class="no">${r.off?'—':n}</td>
     <td><div class="it">${esc(r.g.item||'（未填品項）')}</div><div class="sm">${esc(r.g.unit||'')}${r.g.received?'':' <span class="tag warn">未收到</span>'}</div></td>
-    <td><input type="number" min="0" step="100" data-f="value" value="${r.value??''}" placeholder="填金額" aria-label="價值">${r.mk?`<div class="sm" title="${esc(r.mk)}" style="color:var(--ok)">依型號查的市價</div>`:r.guessed&&r.value!=null?'<div class="sm">自動判讀</div>':''}</td>
+    <td><input type="number" min="0" step="100" data-f="value" value="${r.value??''}" placeholder="填金額" aria-label="價值">${r.mk?`<div class="sm" title="${esc(r.mk)}" style="color:var(--ok)">依型號查的市價</div>`:r.guessed&&r.value!=null&&!modelOf(r.g.item)?'<div class="sm">自動判讀</div>':r.guessed&&modelOf(r.g.item)?`<div class="sm"><a href="https://www.google.com/search?q=${encodeURIComponent(modelOf(r.g.item)+' 價格')}" target="_blank" rel="noopener" style="color:var(--warn)">🔍 查 ${esc(modelOf(r.g.item))} 市價</a></div>`:''}</td>
     <td><select data-f="tier" aria-label="級別">${['',...TIERS].map(t=>`<option ${t===r.tier?'selected':''} value="${t}">${t||'—'}</option>`).join('')}</select></td>
     <td><input type="text" data-f="presenter" value="${esc(r.presenter)}" placeholder="誰上台頒" aria-label="頒獎人"></td>
     <td><input type="checkbox" data-f="off" ${r.off?'checked':''} aria-label="這項不抽"></td>
