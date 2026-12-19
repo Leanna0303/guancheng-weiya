@@ -187,6 +187,7 @@ h3 small{font-family:var(--body);font-weight:500;font-size:14px;color:var(--mute
 .primary{background:var(--lacquer)!important;border-color:var(--lacquer)!important;color:var(--on-lacquer)!important;font-weight:700}
 details.gone{background:var(--sheet);border:1px solid var(--hair);border-radius:14px;padding:10px 16px}
 details.gone summary{cursor:pointer;color:var(--ink-2)}
+input.pn{display:block;width:100%;max-width:260px;margin-top:6px;font:inherit;font-size:16px;padding:7px 10px;border:1px solid var(--hair);border-radius:10px;background:var(--paper);color:var(--ink)}
 @media (max-width:760px){.er{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.er .c3,.er .c4,.er .c5{grid-column:1/-1}.er .ops{grid-column:2;grid-row:1}}
 </style>
 
@@ -243,8 +244,9 @@ function stateOf(){ // per staff: latest website reply, overridden by a manual d
     res.set(e.id,{yes:m.attend==='yes',count:m.attend==='yes'?1+partner:0,veg:m.attend==='yes'?(m.veg?1:0)+(partner&&m.pVeg?1:0):0,
       sv:!!m.veg,pv:!!(partner&&m.pVeg),names:m.attend==='yes'?[e.name+(m.veg?'（素）':'')].concat(partner?[(m.pName||e.name+'的伴侶')+'（眷屬）'+(m.pVeg?'（素）':'')]:[]).join('，'):'',note:m.note||'',src:'手動',ts:m.at||''});}});
   return{res,unk};}
+const pnOf=x=>{const n=((x.names||'').split(/[，,]/)[1]||'').replace(/（.*$/,'').trim();return /的伴侶$/.test(n)?'':n;};
 // ---------- render ----------
-function render(){if(!E||!ready.w)return;const act=E.list.filter(e=>e.active!==false),gone=E.list.filter(e=>e.active===false);const {res,unk}=stateOf();
+function render(){if(!E||!ready.w)return;const fe=document.activeElement,typing=fe&&fe.dataset&&'pname' in fe.dataset?{id:fe.closest('.er').dataset.id,v:fe.value}:null;const act=E.list.filter(e=>e.active!==false),gone=E.list.filter(e=>e.active===false);const {res,unk}=stateOf();
   const r=act.map(e=>res.get(e.id));const yesN=r.filter(x=>x&&x.yes).length,noN=r.filter(x=>x&&!x.yes).length,waitN=act.length-yesN-noN;
   const ppl=r.reduce((a,x)=>a+(x&&x.yes?x.count||1:0),0),veg=r.reduce((a,x)=>a+(x&&x.yes?x.veg:0),0);
   $('kpis').innerHTML=[[act.length,'在職員工','gold'],[yesN,'員工出席','ok'],[ppl-yesN,'眷屬'],[ppl,'出席合計（人）','ok'],[veg,'素食'],[noN,'不出席'],[waitN,'還沒回覆',waitN?'warn':'ok']]
@@ -259,12 +261,13 @@ function render(){if(!E||!ready.w)return;const act=E.list.filter(e=>e.active!==f
       return `<div class="er" data-id="${e.id}"><div><div class="nm">${esc(e.name)}</div><div class="sm">${tag}${x?` ${x.src==='網站'?'網站':'手動'}${x.ts?'・'+esc(String(x.ts).slice(5,16)):''}`:''}</div></div>
         <div><div class="seg"><button class="y ${yes===true?'on':''}" data-att="yes">出席</button><button class="n ${yes===false?'on':''}" data-att="no">不出席</button></div></div>
         <div class="c3"><select data-partner aria-label="攜伴" ${yes?'':'disabled'}><option value="0" ${partner?'':'selected'}>不攜伴</option><option value="1" ${partner?'selected':''}>攜伴 1 位</option></select></div>
-        <div class="c4">${yes?`<label class="v"><input type="checkbox" data-veg ${x.sv?'checked':''}>本人素</label>${partner?`<label class="v"><input type="checkbox" data-pveg ${x.pv?'checked':''}>伴侶素</label>`:''}`:''}</div>
+        <div class="c4">${yes?`<label class="v"><input type="checkbox" data-veg ${x.sv?'checked':''}>本人素</label>${partner?`<label class="v"><input type="checkbox" data-pveg ${x.pv?'checked':''}>伴侶素</label><input class="pn" type="text" data-pname value="${esc(pnOf(x))}" placeholder="伴侶姓名（可空白）" aria-label="伴侶姓名" enterkeyhint="done">`:''}`:''}</div>
         <div class="c5 sm">${x?esc((x.names||'').split(/[，,]/).slice(1).join('、'))+(x.note?'・'+esc(x.note):''):''}</div>
         <div class="ops">${m.attend?'<button data-clear title="改回以網站報名為準">↺</button>':''}<button data-edit>編輯</button></div></div>`;}).join('')}</div>`;}).join('')||'<div class="empty">還沒有員工，按「＋ 新增員工」</div>';
   $('gone').innerHTML=gone.length?`<summary>今年不在職／不列入（${gone.length} 人）</summary>${gone.map(e=>`<div style="padding:6px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--hair)"><span>${esc(e.dept)}｜${esc(e.name)}</span><button data-back="${e.id}">加回名單</button></div>`).join('')}`:'';
   $('gone').hidden=!gone.length;
   syncRoster(res,act);
+  if(typing){const el=document.querySelector(`.er[data-id="${typing.id}"] [data-pname]`);if(el){el.value=typing.v;el.focus();}}
 }
 // manual decision for one person (starts from what they filled in online, if any)
 function setM(id,patch){E.manual=E.manual||{};const {res}=stateOf();const x=res.get(id);const cur=E.manual[id]||(x?{attend:x.yes?'yes':'no',partner:x.yes&&x.count>1?1:0,veg:!!x.sv,pVeg:!!x.pv,pName:((x.names||'').split(/[，,]/)[1]||'').replace(/（.*$/,''),note:x.note}:{});
@@ -281,7 +284,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!E)return;
   const row=t.closest('.er');if(!row)return;const id=row.dataset.id;
   if('partner' in t.dataset)setM(id,{partner:Number(t.value)});
   else if('veg' in t.dataset)setM(id,{veg:t.checked});
-  else if('pveg' in t.dataset)setM(id,{pVeg:t.checked});});
+  else if('pveg' in t.dataset)setM(id,{pVeg:t.checked});
+  else if('pname' in t.dataset){setM(id,{pName:S_(t.value)});toast(S_(t.value)?`已記下伴侶：${S_(t.value)}`:'已清除伴侶姓名');}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&'pname' in e.target.dataset)e.target.blur();});
 function dlg(html){const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="dlg" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove();};return o;}
 function editDlg(x){const isNew=!x;x=x||{id:'e'+Date.now().toString(36),name:'',dept:'門市人員',active:true};
   const o=dlg(`<h4>${isNew?'新增員工':'編輯員工'}</h4><label>姓名<input id="eN" value="${esc(x.name)}"></label><label>部門<select id="eD">${[...new Set(DEPTS.concat([x.dept]))].map(d=>`<option ${d===x.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
