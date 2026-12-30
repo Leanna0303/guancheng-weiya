@@ -449,6 +449,11 @@ function fixFlow(){if(flowFixed||!FLOW||!DB||EDIT)return;flowFixed=true;
       {id:nid(),t:'試菜：確認菜色、份量、出菜順序，以及素食、不吃牛的替代菜',who:'承辦／大哥',tip:'國際合展參與同仁一起試吃，意見當場整理給大中華'},
       {id:nid(),t:'試菜後把要調整的菜色、桌數與最終菜單跟大中華確認',who:'承辦',tip:''}]});
     F.stages.sort((x,y)=>x.from-y.from);}
+  // 側錄：找 1～2 位同仁錄影，重點片段先講好
+  if(!F.stages.some(st=>st.items.some(it=>/側錄/.test(it.t)))){const nid='i'+Math.random().toString(36).slice(2,9);
+    const st=F.stages.find(st=>st.items.some(it=>/分工|工作分配|主持|音控/.test(it.t)))||[...F.stages].filter(st=>st.from<0&&st.from>=-21).sort((a,b)=>b.from-a.from)[0]||F.stages[F.stages.length-1];
+    if(st)st.items.push({id:nid,t:'安排 1～2 位同仁負責活動側錄（錄影），事先說明要拍的重點片段',who:'承辦',tip:'必拍：17:40～18:00 賓客陸續到場、尾牙跳舞、大哥大姐獻唱、貴賓獻唱，以及致詞、頒獎、抽獎等重要時刻。手機先充飽電、清出容量，備好行動電源；兩人可分工，一人拍舞台、一人拍台下互動'});}
+  if(!(F.day||[]).some(t=>/側錄/.test(t)))F.day=(F.day||[]).concat(['側錄同仁 17:40 前就定位：拍賓客到場、跳舞、大哥大姐與貴賓獻唱、致詞頒獎抽獎等重要片段']);
   F.day=(F.day||[]).map(fixName);(F.notes||[]).forEach(n=>{n.l=(n.l||[]).map(fixName);});
   if(JSON.stringify(F)!==JSON.stringify(FLOW)){FLOW=F;DB.doc('flow/main').set(F).catch(()=>{flowFixed=false;});}}
 document.addEventListener('change',async e=>{const k=e.target.dataset.ck;if(!k||!DB)return;CHK={...CHK,[k]:e.target.checked};renderFlow();try{await DB.doc('check/flow').set(CHK);}catch(_){toast('儲存失敗');}});
