@@ -147,7 +147,8 @@ input,textarea,select{font:inherit;font-size:15.5px;color:var(--ink);background:
 .eyebrow{font-family:var(--body);font-size:15px;letter-spacing:.04em;color:var(--gold-line)}
 .eyebrow a{display:inline-flex;align-items:center;color:var(--lacquer-deep);background:var(--on-lacquer);text-decoration:none;font-size:18px;font-weight:700;padding:6px 16px;border-radius:999px;margin-bottom:6px}
 h1{margin:2px 0 0;font-family:var(--display);font-weight:900;font-size:clamp(30px,4.6vw,42px);letter-spacing:.1em;line-height:1.2}
-.kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpb{all:unset;cursor:pointer;border-bottom:2px dashed rgba(255,255,255,.5)}.kpb:hover{border-bottom-color:#fff}
+.kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 @media (max-width:760px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kp div{border-top:1px solid color-mix(in srgb,var(--gold-line) 50%,transparent);padding-top:8px}
 .kp b{display:block;font-family:var(--num);font-size:44px;line-height:1.05;color:#fff;font-weight:600;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1}
@@ -274,9 +275,14 @@ async function syncWebGifts(){if(!db||!giftsLoaded)return;const recs=webRecs();
 function giftList(){return [...GIFTS.entries()].map(([id,g])=>({id,...g})).sort((a,b)=>(a.at||0)-(b.at||0));}
 function stats(){const recs=webRecs();const yesW=recs.filter(isYes);
   const att=INV.filter(i=>!i.merge&&i.reply==='yes');const ppl=att.reduce((a,i)=>a+(Number(i.count)||0),0);
-  const gl=giftList();return{recs,yesW,att,ppl,gl,sponsors:new Set(gl.map(g=>ukey(g.unit))).size,recv:gl.filter(g=>g.received).length};}
+  // vegetarians: people marked （素）/(素食) on the attendee list, or the unit's vegetarian count if larger (when it doesn't say who)
+  const VEG=/[（(]\s*素(食)?\s*[)）]|\s素$/;
+  const vegL=att.map(i=>{const ppl=String(i.names||'').split(/[，,、;；\n]/).map(x=>x.trim()).filter(Boolean);const who=ppl.filter(x=>VEG.test(x));
+    const n=Math.max(Number(i.veg)||0,who.length);return{i,who,n};}).filter(x=>x.n>0);
+  const veg=vegL.reduce((a,x)=>a+x.n,0);
+  const gl=giftList();return{recs,yesW,att,ppl,veg,vegL,gl,sponsors:new Set(gl.map(g=>ukey(g.unit))).size,recv:gl.filter(g=>g.received).length};}
 function render(){const s=stats();const fq=document.activeElement&&document.activeElement.id==='wq';
-  $('kp').innerHTML=[[s.recs.length,'網站報名筆數'],[s.ppl,'確定出席人數'],[s.att.length,'出席單位'],[s.sponsors,'贊助單位'],[`${s.recv}/${s.gl.length}`,'贊助品已收到']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('kp').innerHTML=[[s.recs.length,'網站報名筆數'],[s.ppl,'確定出席人數'],[s.att.length,'出席單位'],[`<button class="kpb" id="kVeg">${s.veg}</button>`,'素食（點我看名單）'],[s.sponsors,'贊助單位'],[`${s.recv}/${s.gl.length}`,'贊助品已收到']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   $('asof').textContent=webAt?`網站報名讀取時間 ${webAt.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}・名冊資料自動更新`:'讀取中…';
   const T=[['web','網站報名',s.recs.length],['gift','贊助品',s.gl.length],['cmp','年度比較',''],['wish','祝賀詞',s.recs.filter(r=>r.wish).length]];
   $('tabs').innerHTML=T.map(([k,l,n])=>`<button role="tab" class="${tab===k?'on':''}" aria-selected="${tab===k}" data-tab="${k}">${l}${n!==''?` <b>${n}</b>`:''}</button>`).join('');
@@ -338,6 +344,13 @@ document.addEventListener('input',e=>{if(e.target.id==='wq'){WQ=e.target.value;$
 document.addEventListener('click',e=>{const a=e.target.closest('[data-jump]');if(a){e.preventDefault();const t=document.getElementById(a.dataset.jump);if(t){const y=t.getBoundingClientRect().top+scrollY-(document.querySelector('.bar').offsetHeight+50);scrollTo({top:y,behavior:'smooth'});}return;}
   const g=e.target.closest('tr.gh');if(g){const c=g.dataset.gh;SHUT.has(c)?SHUT.delete(c):SHUT.add(c);g.parentElement.classList.toggle('shut');}});
 const setBH=()=>{const b=document.querySelector('.bar');if(b)document.documentElement.style.setProperty('--bh',b.offsetHeight+'px');};addEventListener('resize',setBH);setTimeout(setBH,0);
+document.addEventListener('click',e=>{if(!e.target.closest('#kVeg'))return;const s=stats();const emp=s.vegL.filter(x=>x.i.group==='員工'),gst=s.vegL.filter(x=>x.i.group!=='員工');
+  const sum=a=>a.reduce((t,x)=>t+x.n,0);
+  const rows=a=>a.map(x=>{const miss=x.n-x.who.length;return `<tr><td><b>${esc(x.i.unit)}</b><div class="mt">${esc(x.i.group||'')}</div></td><td class="n" style="font-family:var(--num);font-size:19px">${x.n}</td><td class="sm2">${esc(x.who.map(w=>w.replace(/[（(]\s*素(食)?\s*[)）]|\s素$/,'')).join('、'))}${miss>0?`${x.who.length?'，':''}<span style="color:var(--warn)">另 ${miss} 位沒註明是誰</span>`:''}</td></tr>`;}).join('');
+  $('dlg').innerHTML=`<h3 style="margin:0 0 4px">素食名單・共 ${s.veg} 位</h3><p class="note" style="margin:0 0 10px">來賓 ${sum(gst)} 位・員工與眷屬 ${sum(emp)} 位。只算確定出席的單位。名單上寫「（素）」或「(素食)」的人會列出姓名。</p>
+  <div class="tw" style="max-height:55vh;overflow:auto"><table><thead><tr><th>單位</th><th class="n" style="width:60px">素食</th><th>是誰</th></tr></thead><tbody>${rows(gst)}${emp.length?`<tr class="gh"><td colspan="3"><span class="gt">員工</span></td></tr>${rows(emp)}`:''}</tbody></table></div>
+  <p class="note" style="margin:10px 0 0">沒註明是誰的，排座位時請在「座位安排」點那位來賓，勾「素食」。</p><div class="acts" style="justify-content:flex-end"><button class="primary" id="vegC">關閉</button></div>`;
+  $('ovl').hidden=false;$('vegC').onclick=()=>$('ovl').hidden=true;});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.wf){WFL=b.dataset.wf;document.querySelectorAll('[data-wf]').forEach(x=>x.classList.toggle('on',x===b));$('wbody').innerHTML=webBody(stats());return;}
   if(b.dataset.wall){const cs=[...document.querySelectorAll('tr.gh')].map(x=>x.dataset.gh);const all=cs.every(c=>SHUT.has(c));cs.forEach(c=>all?SHUT.delete(c):SHUT.add(c));$('wbody').innerHTML=webBody(stats());return;}

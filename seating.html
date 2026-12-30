@@ -628,7 +628,7 @@ function applyRows(fileRows,update,replace){
       S.groups=S.groups.filter(g=>!oldIds.has(g.id));S.people=S.people.filter(p=>!oldIds.has(p.gid));
       const added=[];
       fileRows.forEach(r=>{const g=addGroup(r);S.people.filter(p=>p.gid===g.id).forEach(p=>{const k=uk(g)+'|'+nk(p.name);
-        if(keep.has(k)){const o=keep.get(k);p.t=o.t&&T(o.t)?o.t:null;p.in=!!o.in;p.note=o.note||'';if(o.stage)p.stage=true;if(o.mob)p.mob=true;keep.delete(k);oldNames.delete(k);}else added.push(p.name+'（'+g.unit+'）');});});
+        if(keep.has(k)){const o=keep.get(k);p.t=o.t&&T(o.t)?o.t:null;p.in=!!o.in;p.note=o.note||'';if(o.stage)p.stage=true;if(o.mob)p.mob=true;if(o.veg)p.veg=true;if(o.nobeef)p.nobeef=true;if(o.child)p.child=true;keep.delete(k);oldNames.delete(k);}else added.push(p.name+'（'+g.unit+'）');});});
       const removed=[...oldNames.values()];
       closeDlg();commit();
       openDlg(`<h3>名單已更新</h3><p>已排好的座位都保留。</p>
