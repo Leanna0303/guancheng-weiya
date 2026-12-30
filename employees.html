@@ -175,6 +175,7 @@ h3 small{font-family:var(--body);font-weight:500;font-size:14px;color:var(--mute
 .er label.v input{width:18px;height:18px;accent-color:var(--lacquer)}
 .er .ops{display:flex;gap:4px}
 .er .ops button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.ten{font-size:12.5px;border-radius:999px;padding:1px 8px;margin-left:6px;font-weight:700;vertical-align:2px;white-space:nowrap}.ten.o{background:var(--gold-pale);color:var(--gold)}.ten.u{background:#e6eef8;color:#2f5d8a}.ten.x{color:var(--muted);font-weight:400;border:1px dashed var(--hair)}
 .st{font-size:13px;border-radius:999px;padding:1px 9px;font-weight:700;white-space:nowrap}
 .st.y{background:var(--ok-pale);color:var(--ok)}.st.n{background:var(--sunk);color:var(--muted)}.st.w{background:var(--warn-pale);color:var(--warn)}
 .toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:999px;font-size:15px;z-index:120}
@@ -193,7 +194,7 @@ input.pn{display:block;width:100%;max-width:260px;margin-top:6px;font:inherit;fo
 
 <header class="top"><div class="in">
   <div><a class="back" href="admin.html">← 回工作台</a><h1>員工出席</h1></div>
-  <div class="acts"><button id="bNotice" class="gold">🖨 列印員工公告</button><button id="bRest">未回覆名單（先看再複製）</button><button id="bAdd">＋ 新增員工</button></div>
+  <div class="acts"><button id="bNotice" class="gold">🖨 列印員工公告</button><button id="bRest">未回覆名單（先看再複製）</button><button id="bHire">📋 貼上到職日</button><button id="bLot">🎁 抽獎名單（依年資）</button><button id="bAdd">＋ 新增員工</button></div>
 </div></header>
 
 <main>
@@ -228,6 +229,7 @@ function toast(m){const d=document.createElement('div');d.className='toast';d.te
 const nrm=t=>S_(t).replace(/[\s　:：]/g,'');
 const hash=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36);};
 const H=(r,re)=>{const k=Object.keys(r).find(h=>re.test(h));return k?S_(r[k]):'';};
+let EV={};
 let DB=null,E=null,WEB=[],MAN=[],FIX={},INV=new Map(),saveT=null,ready={e:false,w:false,i:false};
 
 // ---------- data ----------
@@ -244,12 +246,17 @@ function stateOf(){ // per staff: latest website reply, overridden by a manual d
     res.set(e.id,{yes:m.attend==='yes',count:m.attend==='yes'?1+partner:0,veg:m.attend==='yes'?(m.veg?1:0)+(partner&&m.pVeg?1:0):0,
       sv:!!m.veg,pv:!!(partner&&m.pVeg),names:m.attend==='yes'?[e.name+(m.veg?'（素）':'')].concat(partner?[(m.pName||e.name+'的伴侶')+'（眷屬）'+(m.pVeg?'（素）':'')]:[]).join('，'):'',note:m.note||'',src:'手動',ts:m.at||''});}});
   return{res,unk};}
+// seniority on the party day decides which prize pool an employee draws from (滿一年 / 未滿一年)
+function partyDay(){const m=/(\d{2,4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/.exec(EV.date||'');if(m){let y=+m[1];if(y<1000)y+=1911;return new Date(y,m[2]-1,+m[3]);}return new Date(2027,0,14);}
+function parseDay(t){t=S_(t).replace(/[年月.\-]/g,'/').replace(/日/,'');const m=/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/.exec(t);if(!m)return'';let y=+m[1];if(y<1000)y+=1911;const d=new Date(y,m[2]-1,+m[3]);return isNaN(d)?'':`${y}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;}
+function tenure(e){if(!e.hire)return null;const h=new Date(e.hire+'T00:00:00'),p=partyDay();const one=new Date(h);one.setFullYear(h.getFullYear()+1);return{over:p>=one,y:Math.floor((p-h)/31557600000*10)/10};}
+const tenTag=e=>{const t=tenure(e);return !t?'<span class="ten x">缺到職日</span>':t.over?`<span class="ten o" title="到職 ${esc(e.hire)}，到尾牙約 ${t.y} 年">滿一年</span>`:`<span class="ten u" title="到職 ${esc(e.hire)}">未滿一年</span>`;};
 const pnOf=x=>{const n=((x.names||'').split(/[，,]/)[1]||'').replace(/（.*$/,'').trim();return /的伴侶$/.test(n)?'':n;};
 // ---------- render ----------
 function render(){if(!E||!ready.w)return;const fe=document.activeElement,typing=fe&&fe.dataset&&'pname' in fe.dataset?{id:fe.closest('.er').dataset.id,v:fe.value}:null;const act=E.list.filter(e=>e.active!==false),gone=E.list.filter(e=>e.active===false);const {res,unk}=stateOf();
   const r=act.map(e=>res.get(e.id));const yesN=r.filter(x=>x&&x.yes).length,noN=r.filter(x=>x&&!x.yes).length,waitN=act.length-yesN-noN;
   const ppl=r.reduce((a,x)=>a+(x&&x.yes?x.count||1:0),0),veg=r.reduce((a,x)=>a+(x&&x.yes?x.veg:0),0);
-  $('kpis').innerHTML=[[act.length,'在職員工','gold'],[yesN,'員工出席','ok'],[ppl-yesN,'眷屬'],[ppl,'出席合計（人）','ok'],[veg,'素食'],[noN,'不出席'],[waitN,'還沒回覆',waitN?'warn':'ok']]
+  $('kpis').innerHTML=[[act.length,'在職員工','gold'],[yesN,'員工出席','ok'],[ppl-yesN,'眷屬'],[ppl,'出席合計（人）','ok'],[veg,'素食'],[noN,'不出席'],[act.filter(e=>{const x=res.get(e.id),t=tenure(e);return x&&x.yes&&t&&t.over;}).length,'出席・滿一年','gold'],[act.filter(e=>{const x=res.get(e.id),t=tenure(e);return x&&x.yes&&t&&!t.over;}).length,'出席・未滿一年'],[waitN,'還沒回覆',waitN?'warn':'ok']]
     .map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
   // submissions whose name doesn't match anyone
   $('unk').innerHTML=unk.length?`<div class="note"><b>有 ${unk.length} 筆報名對不上員工名單</b>（可能名字打錯，或是新進同仁）：${unk.map(s=>`<div style="margin-top:6px">「${esc(s.name)}」${esc(s.dept)}・${s.yes?'出席 '+s.count+' 位':'不出席'}・${esc(s.ts)}　對到 <select data-map="${s.k}"><option value="">選擇員工…</option>${act.map(e=>`<option value="${e.id}">${esc(e.dept)}｜${esc(e.name)}</option>`).join('')}<option value="__new">＋ 新增為員工</option></select></div>`).join('')}</div>`:'';
@@ -258,7 +265,7 @@ function render(){if(!E||!ready.w)return;const fe=document.activeElement,typing=
     return `<div class="dept"><div class="dh">${esc(d)}<span>${its.length} 人・出席 ${st.filter(x=>x&&x.yes).length}・還沒回覆 ${st.filter(x=>!x).length}</span></div>${its.map(e=>{const x=res.get(e.id),m=(E.manual||{})[e.id]||{};
       const tag=!x?'<span class="st w">還沒回覆</span>':x.yes?`<span class="st y">出席 ${x.count} 位</span>`:'<span class="st n">不出席</span>';
       const yes=x?x.yes:null;const partner=x&&x.yes?Math.max(0,(x.count||1)-1):0;
-      return `<div class="er" data-id="${e.id}"><div><div class="nm">${esc(e.name)}</div><div class="sm">${tag}${x?` ${x.src==='網站'?'網站':'手動'}${x.ts?'・'+esc(String(x.ts).slice(5,16)):''}`:''}</div></div>
+      return `<div class="er" data-id="${e.id}"><div><div class="nm">${esc(e.name)}${tenTag(e)}</div><div class="sm">${tag}${x?` ${x.src==='網站'?'網站':'手動'}${x.ts?'・'+esc(String(x.ts).slice(5,16)):''}`:''}</div></div>
         <div><div class="seg"><button class="y ${yes===true?'on':''}" data-att="yes">出席</button><button class="n ${yes===false?'on':''}" data-att="no">不出席</button></div></div>
         <div class="c3"><select data-partner aria-label="攜伴" ${yes?'':'disabled'}><option value="0" ${partner?'':'selected'}>不攜伴</option><option value="1" ${partner?'selected':''}>攜伴 1 位</option></select></div>
         <div class="c4">${yes?`<label class="v"><input type="checkbox" data-veg ${x.sv?'checked':''}>本人素</label>${partner?`<label class="v"><input type="checkbox" data-pveg ${x.pv?'checked':''}>伴侶素</label><input class="pn" type="text" data-pname value="${esc(pnOf(x))}" placeholder="伴侶姓名（可空白）" aria-label="伴侶姓名" enterkeyhint="done">`:''}`:''}</div>
@@ -289,12 +296,24 @@ document.addEventListener('change',e=>{const t=e.target;if(!E)return;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&'pname' in e.target.dataset)e.target.blur();});
 function dlg(html){const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="dlg" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove();};return o;}
 function editDlg(x){const isNew=!x;x=x||{id:'e'+Date.now().toString(36),name:'',dept:'門市人員',active:true};
-  const o=dlg(`<h4>${isNew?'新增員工':'編輯員工'}</h4><label>姓名<input id="eN" value="${esc(x.name)}"></label><label>部門<select id="eD">${[...new Set(DEPTS.concat([x.dept]))].map(d=>`<option ${d===x.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
+  const o=dlg(`<h4>${isNew?'新增員工':'編輯員工'}</h4><label>姓名<input id="eN" value="${esc(x.name)}"></label><label>到職日<input id="eH" type="date" value="${esc(x.hire||'')}"></label><label>部門<select id="eD">${[...new Set(DEPTS.concat([x.dept]))].map(d=>`<option ${d===x.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
     <div class="acts" style="justify-content:space-between">${isNew?'<span></span>':'<button id="eGone" style="color:var(--warn)">今年不在職（移出名單）</button>'}<span style="display:flex;gap:8px"><button id="eC">取消</button><button class="primary" id="eOk">${isNew?'新增':'儲存'}</button></span></div>`);
   o.querySelector('#eN').focus();o.querySelector('#eC').onclick=()=>o.remove();
-  o.querySelector('#eOk').onclick=()=>{const n=S_(o.querySelector('#eN').value);if(!n){toast('請填姓名');return;}x.name=n;x.dept=o.querySelector('#eD').value;if(isNew)E.list.push(x);o.remove();render();save();toast(isNew?`已新增 ${n}`:'已儲存');};
+  o.querySelector('#eOk').onclick=()=>{const n=S_(o.querySelector('#eN').value);if(!n){toast('請填姓名');return;}x.name=n;x.dept=o.querySelector('#eD').value;x.hire=o.querySelector('#eH').value||'';if(isNew)E.list.push(x);o.remove();render();save();toast(isNew?`已新增 ${n}`:'已儲存');};
   if(!isNew)o.querySelector('#eGone').onclick=()=>{x.active=false;o.remove();render();save();toast(`${x.name} 已移出名單，可在下方「今年不在職」加回`);};}
 $('bAdd').onclick=()=>editDlg(null);
+$('bHire').onclick=()=>{if(!E)return;const o=dlg(`<h4>貼上到職日</h4><div style="color:var(--muted);font-size:14px">從 Excel 複製「姓名」和「到職日」兩欄貼上，一行一位。日期可用 2023/5/1 或民國 112/5/1。</div>
+  <textarea id="hT" style="width:100%;min-height:220px;margin-top:10px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--hair);border-radius:10px" placeholder="林燕婷	2019/03/01&#10;陳靖幃	113/08/15"></textarea><div id="hR" style="font-size:14px;margin-top:6px"></div>
+  <div class="acts"><button id="hC">取消</button><button class="primary" id="hOk">套用</button></div>`);
+  const parse=()=>{const ok=[],bad=[];o.querySelector('#hT').value.split('\n').map(S_).filter(Boolean).forEach(l=>{const d=(l.match(/\d{2,4}\s*[\/.\-年]\s*\d{1,2}\s*[\/.\-月]\s*\d{1,2}\s*日?/)||[''])[0];const nm=S_(l.replace(d,'').replace(/[\t,，]/g,' ')).split(/\s+/).find(w=>/[\u4e00-\u9fff]{2,}/.test(w))||'';
+    const e=E.list.find(x=>nrm(x.name)===nrm(nm)),day=parseDay(d.replace(/\s/g,''));if(e&&day)ok.push([e,day]);else bad.push(l);});return{ok,bad};};
+  o.querySelector('#hT').oninput=()=>{const {ok,bad}=parse();o.querySelector('#hR').innerHTML=`對到 <b>${ok.length}</b> 位${bad.length?`・<span style="color:var(--warn)">對不上 ${bad.length} 行：${esc(bad.slice(0,5).join('、'))}</span>`:''}`;};
+  o.querySelector('#hC').onclick=()=>o.remove();
+  o.querySelector('#hOk').onclick=()=>{const {ok}=parse();if(!ok.length){toast('沒有對到任何員工');return;}ok.forEach(([e,d])=>e.hire=d);o.remove();render();save();toast(`已填入 ${ok.length} 位的到職日`);};};
+$('bLot').onclick=()=>{if(!E)return;const {res}=stateOf();const act=E.list.filter(e=>e.active!==false&&(res.get(e.id)||{}).yes);
+  const o1=act.filter(e=>(tenure(e)||{}).over),u1=act.filter(e=>{const t=tenure(e);return t&&!t.over;}),nx=act.filter(e=>!tenure(e));const P=partyDay();
+  const line=a=>a.map(e=>`${e.name}（${e.dept}）`).join('\n')||'（無）';
+  preview('員工抽獎名單（依年資）',`以尾牙當天 ${P.getFullYear()-1911}/${P.getMonth()+1}/${P.getDate()} 計算，只列出席的員工\n\n【到職滿一年】${o1.length} 人\n${line(o1)}\n\n【未滿一年】${u1.length} 人\n${line(u1)}${nx.length?`\n\n【還沒填到職日】${nx.length} 人\n${line(nx)}`:''}`,'可以直接修改，確認後按「複製」貼到抽獎用的表單或 LINE。');};
 
 // ---------- roster sync: the 員工 row in 邀請名冊 carries the totals ----------
 let lastSync='';
@@ -352,6 +371,7 @@ $('bNotice').onclick=()=>{if(!E)return;const act=E.list.filter(e=>e.active!==fal
 
 (async()=>{const db=await claude.use('db');DB=db;
   db.doc('flow/staff').onSnapshot(s=>{if(saveT)return;if(s.exists&&s.data().list){E=s.data();}else if(!E){E={list:SEED.map(x=>({...x,active:true})),manual:{},map:{}};save();}ready.e=true;render();});
+  db.doc('config/event').onSnapshot(s=>{EV=(s.exists&&s.data())||{};render();});
   db.doc('config/manual').onSnapshot(s=>{MAN=(s.exists&&s.data().list)||[];render();});
   db.doc('config/webfix').onSnapshot(s=>{FIX=(s.exists&&s.data().fix)||{};render();});
   db.collection('invites').onSnapshot(q=>{INV=new Map(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));ready.i=true;render();});
