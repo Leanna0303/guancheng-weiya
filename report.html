@@ -163,7 +163,9 @@ h1{margin:2px 0 0;font-family:var(--display);font-weight:900;font-size:clamp(30p
 .tw{overflow-x:auto;background:var(--sheet);border:1px solid var(--hair);border-radius:14px}
 .bar{position:sticky;top:0;z-index:12}
 /* registration table: not its own scroll box on desktop, so its header sticks under the tab bar */
-@media (min-width:900px){.tw.web{overflow:visible}.tw.web th{top:var(--bh,64px);z-index:6}.tw.web thead th:first-child{border-top-left-radius:14px}.tw.web thead th:last-child{border-top-right-radius:14px}}
+@media (min-width:900px){.tw{overflow:visible}.tw th{position:sticky;top:var(--bh,64px);z-index:6}.tw thead th:first-child{border-top-left-radius:14px}.tw thead th:last-child{border-top-right-radius:14px}}
+thead tr{background:var(--gold-pale)}
+.dlg .tw th{top:0}
 .wf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .wf input[type=search]{min-width:220px;flex:0 1 280px}
 .seg{display:inline-flex;border:1px solid var(--hair);border-radius:999px;overflow:hidden;background:var(--sheet)}

@@ -1,4 +1,5 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><script>window.__KC_PREFIXES=['flow/','config/','invites/'];</script><script>/* Stand-in for the Claude page runtime: the same claude.use('db') / ('downloads') calls,
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+</style><script>window.__KC_PREFIXES=['flow/','config/','invites/'];</script><script>/* Stand-in for the Claude page runtime: the same claude.use('db') / ('downloads') calls,
    backed by the 冠成 Apps Script + Google Sheet, with a shared passcode. */
 (()=>{
 const API='https://script.google.com/macros/s/AKfycbx4J4jwRwaeZ1l8qbJXbwGf486TUU8jgg4FR1YHfr9CZgAne3XlDPVl-ayJx8q2mGw/exec';
@@ -187,6 +188,9 @@ tr.off td:not(:nth-child(2)){opacity:.45}
 .del{white-space:nowrap;min-height:38px;padding:2px 10px;font-size:13px;color:var(--warn);border-color:transparent;background:transparent}
 .toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:999px;font-size:15px;z-index:120}
 .empty{padding:30px;text-align:center;color:var(--muted)}
+
+/* table headers stay visible while scrolling down (wide screens: the table isn't its own scroll box) */
+@media (min-width:900px){.tw{overflow:visible}.tw th{position:sticky;top:var(--bh,0px);z-index:6;box-shadow:0 1px 0 var(--gold-line,#d9bf8a)}.tw thead th:first-child{border-top-left-radius:inherit}.tw thead th:last-child{border-top-right-radius:inherit}}
 </style>
 
 <header class="top"><div class="in">
