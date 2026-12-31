@@ -234,6 +234,10 @@ const norm=s=>String(s||'').replace(/\s+/g,'').replace(/(先生|小姐|老闆|�
 // market prices looked up by model number (online average, Dec 2026); value = unit price x quantity
 const MARKET={
   'SKF850':{p:2600,d:'三洋 6L 氣炸鍋 SK-F850：PChome 2,380、Yahoo 2,366～2,744、網路商城 2,820，均價約 2,600'},
+  'SHA1101S':{p:1650,d:'歌林 11人份不鏽鋼養生電鍋 SH-A1101S：酷澎 1,490、蝦皮 1,590～1,649、生活市集 1,650、myfone 1,680、Yahoo 1,692，均價約 1,650'},
+  'BD14AB':{p:10300,d:'冰點 14公升清淨除濕機 BD-14AB：PChome 10,300（原價 12,900），約 10,300'},
+  'TAC11ECW':{p:6600,d:'大同 11人份智能音樂電鍋 TAC-11EC-W：PChome 6,200～7,130、momo 6,499、Yahoo 6,740，均價約 6,600'},
+  'DD181MWE0':{p:17900,d:'LG 18公升雙變頻除濕機 DD181MWE0：燦坤 17,500～17,900、momo 17,900，約 17,900'},
   'HD65MF1':{p:15000,d:'禾聯 65吋 4K 顯示器 HD-65MF1（無安裝）：friDay 14,397、小蔡電器 14,680、Yahoo 14,996、蝦皮 13,900、PChome 17,460，均價約 15,000'},
   'TL43DU1TRE':{p:8500,d:'東元 43吋 4K Google TV 顯示器 TL43DU1TRE（無安裝）：Yahoo 8,376～8,724，均價約 8,500（注意：TL43 是 43吋）'},
   'NNGF574':{p:6900,d:'國際牌 27L 變頻燒烤微波爐 NN-GF574：PChome 6,550、Yahoo 6,720～7,490、燦坤 6,550～7,551，均價約 6,900'},
@@ -242,9 +246,12 @@ const MARKET={
 const modelOf=t=>{const m=String(t||'').toUpperCase().match(/\b[A-Z]{1,5}-?[A-Z0-9]*\d[A-Z0-9-]{2,}\b/);return m?m[0]:'';};
 const mkey=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const qtyOf=t=>{const m=/[×xX＊*]\s*(\d+)|(\d+)\s*(?:台|組|個|份|支|件)/.exec(String(t||''));return m?+(m[1]||m[2]):1;};
-function market(t){const k=mkey(t);for(const [m,v] of Object.entries(MARKET))if(k.includes(m)){const q=qtyOf(t);return{v:v.p*q,d:v.d+(q>1?`，×${q}`:'')};}return null;}
+// gifts written without a model number but clearly the same product
+const NAMED=[[/冰點.*14\s*公升.*除濕機/,'BD14AB']];
+function market(t){const k=mkey(t);for(const [re,m] of NAMED)if(re.test(String(t||''))&&!k.includes(m)){const v=MARKET[m],q=qtyOf(t);return{v:v.p*q,d:v.d+'（沒寫型號，以同款 BD-14AB 估）'+(q>1?`，×${q}`:'')};}for(const [m,v] of Object.entries(MARKET))if(k.includes(m)){const q=qtyOf(t);return{v:v.p*q,d:v.d+(q>1?`，×${q}`:'')};}return null;}
 // guess a value from the gift text: "現金 6,000 元", "禮券1萬", "紅包 3000", "@8300" — numbers inside model codes (SK-F850) are ignored
 function guess(t){t=String(t||'');let m=/(\d+(?:\.\d+)?)\s*萬/.exec(t);if(m)return Math.round(parseFloat(m[1])*10000);
+  const CN={'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};m=/([一二兩三四五六七八九十])\s*(萬|千)/.exec(t);if(m)return CN[m[1]]*(m[2]==='萬'?10000:1000);
   const ns=[];let r;const re=/(@|\$|NT\$?|現金|禮券|禮金|紅包|價值|贊助)?\s*(\d[\d,]*)\s*(元|塊)?/g;
   while((r=re.exec(t))){const pre=t[r.index-1]||'';if(/[A-Za-z\-]/.test(pre)&&!r[1])continue;if(!r[1]&&!r[3])continue;const n=parseInt(r[2].replace(/,/g,''),10);if(n>=100)ns.push(n);}
   return ns.length?Math.max(...ns):null;}
