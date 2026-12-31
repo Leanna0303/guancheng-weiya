@@ -780,7 +780,7 @@ async function importRows(rows,mode){
     const yes=rs.filter(r=>!/無法|不克|否/.test(r.attend));
     const names=yes.flatMap(r=>S_(r.names).split(/[，,、\n]/).map(S_).filter(Boolean));
     const count=yes.reduce((a,r)=>a+(parseInt(r.count,10)||0),0)||names.length;
-    const base=inv?clone(inv):(INV.get(key)?clone(INV.get(key)):{id:key,unit:rs[0].unit||rs[0].person,contact:'',group:'網站新報名',channel:'網站',addr:'',fax:'',lyCount:null,lyNames:'',lyNote:CAT2G[rs[0].cat]?`報名類別：${rs[0].cat}`:'',lyGift:'',bossNote:'',reminders:[],merge:'',src:'網站新報名'});
+    const base=inv?clone(inv):(INV.get(key)?clone(INV.get(key)):{id:key,unit:rs[0].unit||rs[0].person,contact:'',group:CAT2G[rs[0].cat]||'網站新報名',channel:'網站',addr:'',fax:'',lyCount:null,lyNames:'',lyNote:CAT2G[rs[0].cat]?`報名類別：${rs[0].cat}`:'',lyGift:'',bossNote:'',reminders:[],merge:'',src:'網站新報名'});
     const next={...base,boss:'yes',sent:true,sentAt:base.sentAt||today(),reply:yes.length?'yes':'no',count:yes.length?count:0,names:names.join('，'),veg:vegCount(names.join(' '))+(yes.reduce((a,r)=>a+(/（素）|\(素\)/.test(r.names)?0:(parseInt(r.veg,10)||0)),0)),
       note:[...new Set(rs.map(r=>r.note).filter(Boolean))].join('；')||base.note||'',webGift:[...new Set(rs.map(r=>r.gift).filter(Boolean))].join('；'),contact:base.contact||[rs[0].person,rs[0].title].filter(Boolean).join(' '),brand:rs.map(r=>r.brand).find(Boolean)||base.brand||'',src:inv?'網站報名':'網站新報名'};
     if(!inv&&!INV.get(key))fresh++;else matched++;
@@ -795,7 +795,7 @@ async function importRows(rows,mode){
   if(!changed.length&&!orphans.length){toast('網站報名沒有新的變化，名冊已經是最新的');return;}
   const splitN=v=>S_(v).split(/[，,、\n]/).map(S_).filter(Boolean);
   const desc=x=>{const o=INV.get(x.id);const st=x.reply==='yes'?`出席 ${x.count} 人`:'不克出席';
-    if(!o)return{k:'new',t:`${st}（名單外，加到「網站新報名」）`};
+    if(!o)return{k:'new',t:`${st}（名單外，加到「${x.group}」）`};
     if(!o.reply)return{k:'first',t:`第一次回覆：${st}`};
     const parts=[];
     if(o.reply!==x.reply)parts.push(x.reply==='yes'?'改為出席':'改為不克出席');
@@ -991,11 +991,15 @@ render();
   if(!db){$('noDb').hidden=false;live=true;render();return;}
   // one-time additions asked for in chat (added once; deleting them later won't bring them back)
   const SEEDS=[{key:'2026-12-30-格睿建設',unit:'格睿建設',group:'其他貴賓'},{key:'2026-12-30-寶弘建設',unit:'寶弘建設',group:'其他貴賓'}];
+  // web-only registrations go into the group matching the category they picked (報名類別：廠商 → 廠商); the 網站報名 tag still marks them
+  let regrouped=false;const regroupWeb=async()=>{if(regrouped||!live)return;regrouped=true;
+    for(const i of [...INV.values()]){if(i.group!=='網站新報名')continue;const m=/報名類別：(.+)/.exec(i.lyNote||'');const g=m&&CAT2G[m[1].trim()];if(!g)continue;
+      const x={...i,group:g};delete x._justDecided;try{await db.collection('invites').doc(i.id).set(x);}catch(_){}}};
   let seeded=false;const seedOnce=async()=>{if(seeded||!live)return;seeded=true;try{const d=await db.doc('config/seeded').get();const done=new Set((d.exists&&d.data().keys)||[]);const todo=SEEDS.filter(x=>!done.has(x.key));if(!todo.length)return;
     for(const x of todo){if(![...INV.values()].some(i=>ukey(i.unit)===ukey(x.unit))){const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
       await db.collection('invites').doc(id).set({id,unit:x.unit,contact:'',group:x.group,channel:'LINE',addr:'',fax:'',lyCount:null,lyNames:'',lyNote:'',lyGift:'',boss:'pending',bossNote:'',sent:false,sentAt:'',reply:'',count:null,names:'',veg:0,note:'',src:'手動新增',reminders:[],merge:''});}}
     await db.doc('config/seeded').set({keys:[...done,...todo.map(x=>x.key)]});}catch(_){seeded=false;}};
-  db.collection('invites').onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const old=INV.get(d.id);m.set(d.id,{...d.data(),...(d.data().group==='協力廠商'?{group:'協力廠商/同行'}:{}),id:d.id,...(old&&old._justDecided?{_justDecided:true}:{})});});INV=m;live=true;render();seedOnce();checkWeb();},
+  db.collection('invites').onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const old=INV.get(d.id);m.set(d.id,{...d.data(),...(d.data().group==='協力廠商'?{group:'協力廠商/同行'}:{}),id:d.id,...(old&&old._justDecided?{_justDecided:true}:{})});});INV=m;live=true;render();seedOnce();regroupWeb();checkWeb();},
     e=>{toast('資料連線中斷，請重新整理頁面');});
   db.doc('config/event').onSnapshot(s=>{CFG={...DEF_CFG,...(s.exists?s.data():{})};if(!CFG.site||/guancheng-weiya\/?(index\.html)?$/.test(CFG.site))CFG.site=DEF_CFG.site;if(CFG.venue&&/大中華/.test(CFG.venue)&&!/成都廳/.test(CFG.venue))CFG.venue=CFG.venue.replace(/(大中華[^（(\s]*)/,'$1 成都廳');},()=>{});
 })();
